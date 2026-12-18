@@ -7,12 +7,15 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import json
-import os
+import re
 import urllib.error
 import urllib.request
 
 from . import util
+
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 
 class ImageError(RuntimeError):
@@ -34,46 +37,105 @@ def configured(cfg: dict) -> bool:
 def generate_cover(cfg: dict, prompt: str, out_path: str) -> dict:
     if not configured(cfg):
         return {"ok": False, "error": "未配置生图 API"}
-    base = (cfg.get("base_url") or "").rstrip("/")
-    url = base + "/images/generations"
+    api_key = str(cfg.get("api_key") or "").strip()
+    secrets = [api_key] if api_key else ()
+    url = util.api_endpoint(cfg["base_url"], "/images/generations")
+    model = str(cfg.get("model") or "gpt-image-1").strip() or "gpt-image-1"
     payload = {
-        "model": cfg.get("model") or "gpt-image-1",
+        "model": model,
         "prompt": prompt,
         "n": 1,
         "size": cfg.get("size") or "1024x1024",
     }
-    if cfg.get("response_format", "b64_json") == "b64_json":
+    if "response_format" in cfg:
+        if cfg.get("response_format"):
+            payload["response_format"] = cfg["response_format"]
+    elif not model.startswith("gpt-image-"):
         payload["response_format"] = "b64_json"
     headers = {
         "content-type": "application/json",
-        "authorization": "Bearer %s" % cfg.get("api_key"),
+        "authorization": util.sanitize_header("Bearer %s" % api_key),
     }
     try:
-        req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
-                                     headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        _, _, raw_body = util.safe_urlopen(
+            req,
+            timeout=180,
+            max_bytes=MAX_IMAGE_BYTES,
+            allow_private=util.allow_private_base_urls(),
+            allow_redirects=True,
+            strip_auth_on_redirect=True,
+        )
+        data = json.loads(raw_body.decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", "replace")[:400]
-        raise ImageError("生图接口 HTTP %d：%s" % (exc.code, body))
-    except (urllib.error.URLError, ValueError) as exc:
-        raise ImageError("生图接口失败：%s" % exc)
-
-    item = (data.get("data") or [{}])[0]
-    blob = None
-    if item.get("b64_json"):
-        blob = base64.b64decode(item["b64_json"])
-    elif item.get("url"):
+        body = ""
         try:
-            with urllib.request.urlopen(item["url"], timeout=90) as resp:
-                blob = resp.read()
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise ImageError("封面下载失败：%s" % exc)
-    if not blob:
-        raise ImageError("生图接口没返回图片：%s" % json.dumps(data, ensure_ascii=False)[:200])
+            body = util.read_limited(exc, 4096).decode("utf-8", "replace")[:400]
+        except Exception:
+            pass
+        finally:
+            try:
+                exc.close()
+            except Exception:
+                pass
+        raise ImageError(util.scrub_secrets("生图接口 HTTP %d：%s" % (exc.code, body), secrets))
+    except (util.UrlSafetyError,) + util.HTTP_EXCEPTIONS + (ValueError,) as exc:
+        raise ImageError(util.scrub_secrets("生图接口失败：%s" % exc, secrets))
 
-    util.ensure_dir(os.path.dirname(os.path.abspath(out_path)))
-    with open(out_path, "wb") as fh:
-        fh.write(blob)
-    return {"ok": True, "path": out_path, "bytes": len(blob),
-            "revised_prompt": item.get("revised_prompt", "")}
+    if not isinstance(data, dict):
+        raise ImageError("生图接口返回格式异常")
+    items = data.get("data")
+    item = items[0] if isinstance(items, list) and items else None
+    if not isinstance(item, dict):
+        snippet = util.scrub_secrets(json.dumps(data, ensure_ascii=False)[:200], secrets)
+        raise ImageError("生图接口没返回图片：%s" % snippet)
+
+    blob = b""
+    if item.get("b64_json"):
+        raw_b64 = item["b64_json"]
+        if not isinstance(raw_b64, str):
+            raise ImageError("封面 base64 字段格式非法")
+        cleaned_b64 = re.sub(r"\s+", "", raw_b64)
+        try:
+            blob = base64.b64decode(cleaned_b64, validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ImageError("封面 base64 解码失败：%s" % exc)
+    elif item.get("url"):
+        img_url = str(item["url"]).strip()
+        try:
+            _, _, blob = util.safe_urlopen(
+                img_url,
+                timeout=90,
+                max_bytes=MAX_IMAGE_BYTES,
+                allow_private=False,
+                allow_redirects=True,
+                strip_auth_on_redirect=True,
+            )
+        except urllib.error.HTTPError as exc:
+            try:
+                exc.close()
+            except Exception:
+                pass
+            raise ImageError("封面下载 HTTP %d" % exc.code)
+        except (util.UrlSafetyError,) + util.HTTP_EXCEPTIONS + (ValueError,) as exc:
+            raise ImageError(util.scrub_secrets("封面下载失败：%s" % exc, secrets))
+
+    if not blob:
+        snippet = util.scrub_secrets(json.dumps(data, ensure_ascii=False)[:200], secrets)
+        raise ImageError("生图接口没返回图片：%s" % snippet)
+    if not util.detect_image_mime(blob):
+        raise ImageError("生图返回内容不是有效图片")
+
+    util.atomic_write(out_path, blob)
+    revised = item.get("revised_prompt", "")
+    return {
+        "ok": True,
+        "path": out_path,
+        "bytes": len(blob),
+        "revised_prompt": revised if isinstance(revised, str) else "",
+    }

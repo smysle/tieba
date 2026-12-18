@@ -1,0 +1,1974 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贴吧工具箱 · 查档 · 工坊 · 抽奖 · 瓜田雷达 · 监控提醒</title>
+<meta name="description" content="贴吧用户查档、旧版名片与拼图工坊、公证抽奖核验、瓜田雷达与 IP/用户发帖监控提醒">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232666f1'/%3E%3Cpath d='M7 9h18v12H14l-5 4v-4H7z' fill='white'/%3E%3Cpath d='M11 13h10M11 17h6' stroke='%232666f1' stroke-width='2'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#f5f7fb">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a href="#app-stage" class="skip-link" id="skip-main">跳到主要内容</a>
+
+<!-- ============================================================ 顶部导航 -->
+<header class="topbar">
+  <a class="brand" href="#/" aria-label="返回查档首页">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32" focusable="false">
+        <path d="M8 6h16a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9l-5.2 4a1 1 0 0 1-1.6-.8V23H8a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4Z" fill="white"></path>
+        <path d="M10 12h12M10 17h7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
+      </svg>
+    </span>
+    <span class="brand-copy">
+      <strong class="brand-name">贴吧工具箱</strong>
+    </span>
+  </a>
+
+  <nav class="main-nav" id="main-nav" aria-label="主功能导航">
+    <a class="nav-pill active" data-route="home" href="#/" aria-current="page">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+      <span>查档首页</span>
+    </a>
+    <a class="nav-pill" data-route="workshop" href="#/workshop">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 12-12 3 3L6 21l-3-3Zm10-10 3 3M6 3v5M3.5 5.5h5M18 14v6m-3-3h6M20 2v4m-2-2h4"/></svg>
+      <span>生成工坊</span>
+    </a>
+    <a class="nav-pill" data-route="lottery" href="#/lottery">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S11 2 7.5 3 5 8 8 8m4 0s1-6 4.5-5 2.5 5-.5 5"/></svg>
+      <span>福利抽奖</span>
+    </a>
+    <a class="nav-pill" data-route="radar" href="#/radar">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10a9 9 0 1 1-7-7M17 12a5 5 0 1 1-5-5m0 5 8-8"/><circle cx="12" cy="12" r="1"/></svg>
+      <span>瓜田雷达</span>
+    </a>
+    <a class="nav-pill" data-route="alerts" href="#/alerts">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 13h4"/></svg>
+      <span>监控提醒</span>
+      <span id="nav-alerts-badge" class="nav-badge hidden">0</span>
+    </a>
+  </nav>
+
+  <div class="top-actions">
+    <button id="global-radar-pill" class="radar-chip" type="button" title="前往瓜田雷达">
+      <span class="radar-dot" aria-hidden="true"></span>
+      <span id="global-radar-label">雷达</span>
+    </button>
+    <button id="btn-token" class="btn ghost small token-btn hidden" type="button" title="管理访问令牌">
+      <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+        <path d="M8 11V7.5a4 4 0 0 1 8 0V11"></path>
+      </svg>
+      <span id="btn-token-label">令牌</span>
+    </button>
+    <button id="btn-settings" class="btn small" type="button" title="打开系统设置">
+      <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>设置</span>
+    </button>
+  </div>
+</header>
+
+<!-- ============================================================ 主舞台 -->
+<main id="app-stage" class="app-stage" tabindex="-1">
+
+  <!-- ================================================== 1. 查档首页 -->
+  <section id="view-home" class="view-shell editorial-shell" aria-label="查档首页">
+    <div class="hero">
+      <div class="hero-heading">
+        <h1 class="hero-title">用户查档</h1>
+        <p class="hero-sub">查询贴吧与网易云用户资料，回看历史昵称</p>
+      </div>
+      <img class="hero-image" src="/static/lookup.webp" width="864" height="576" alt="" decoding="async" loading="lazy">
+      <div class="search-card">
+        <div id="home-mode-banner" class="mode-banner hidden">
+          <span id="home-mode-text">当前模式</span>
+          <div class="mode-banner-actions">
+            <button id="home-mode-open" class="link-btn" type="button">直接进入工坊 →</button>
+            <button id="home-mode-reset" class="link-btn muted-link" type="button">返回查档</button>
+          </div>
+        </div>
+
+        <div class="seg-pills" id="home-type-seg" role="group" aria-label="查询类型">
+          <button class="seg-pill active" type="button" aria-pressed="true" data-type="username">用户名</button>
+          <button class="seg-pill" type="button" aria-pressed="false" data-type="uid">内部数字 ID</button>
+          <button class="seg-pill" type="button" aria-pressed="false" data-type="tieba_uid">贴吧号</button>
+          <button class="seg-pill" type="button" aria-pressed="false" data-type="netease_id">网易云 ID</button>
+        </div>
+
+        <form id="home-search-form" class="search-bar-shell" autocomplete="off">
+          <div class="search-input-wrap">
+            <svg class="svg-icon search-lead-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.6-3.6"></path>
+            </svg>
+            <input id="home-search-input" class="search-input" type="text"
+                   placeholder="输入贴吧用户名或粘贴贴吧主页链接 / 分享口令" aria-label="输入要查询的账号">
+            <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+          </div>
+          <button id="home-search-btn" class="btn primary cta-pill" type="submit">立即查询</button>
+        </form>
+
+        <div id="home-recent-wrap" class="recent-wrap hidden">
+          <span class="recent-label">最近查档</span>
+          <div id="home-recent-list" class="recent-chips"></div>
+          <button id="home-recent-toggle" class="link-btn hidden" type="button"
+                  aria-controls="home-recent-list" aria-expanded="false">更多</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-section-head">
+      <h2>常用工具</h2>
+      <a href="#/workshop">打开工坊 <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="quick-grid" id="home-quick-grid" role="group" aria-label="生成工坊快捷入口">
+      <div class="quick-card" data-workshop="card">
+        <button class="quick-card-top" type="button" aria-pressed="false" aria-label="在首页输入旧版截图内容">
+          <span class="quick-icon-badge tone-rose" aria-hidden="true">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" focusable="false">
+              <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+              <circle cx="9.5" cy="10.5" r="2.2"></circle>
+              <path d="M6.5 16.5c.7-1.7 1.8-2.4 3-2.4s2.3.7 3 2.4"></path>
+              <path d="M14.5 9.5h3.5M14.5 13h3.5"></path>
+            </svg>
+          </span>
+          <span class="quick-copy">
+            <strong class="quick-title">旧版截图</strong>
+            <span class="quick-desc">自定义头像、签名与皇冠</span>
+          </span>
+        </button>
+        <div class="quick-meta-row">
+          <span class="quick-tag">1500 × 1272</span>
+          <a class="quick-jump" href="#/workshop?tab=card" data-jump="card" aria-label="在工坊打开旧版截图">打开 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+
+      <div class="quick-card" data-workshop="collage">
+        <button class="quick-card-top" type="button" aria-pressed="false" aria-label="在首页输入ID 拼图内容">
+          <span class="quick-icon-badge tone-amber" aria-hidden="true">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" focusable="false">
+              <rect x="3.5" y="3.5" width="7" height="7" rx="1.8"></rect>
+              <rect x="13.5" y="3.5" width="7" height="7" rx="1.8"></rect>
+              <rect x="3.5" y="13.5" width="7" height="7" rx="1.8"></rect>
+              <rect x="13.5" y="13.5" width="7" height="7" rx="1.8"></rect>
+            </svg>
+          </span>
+          <span class="quick-copy">
+            <strong class="quick-title">ID 拼图</strong>
+            <span class="quick-desc">批量生成用户头像与铭牌</span>
+          </span>
+        </button>
+        <div class="quick-meta-row">
+          <span class="quick-tag">最多 16 人</span>
+          <a class="quick-jump" href="#/workshop?tab=collage" data-jump="collage" aria-label="在工坊打开ID 拼图">打开 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+
+      <div class="quick-card" data-workshop="blank">
+        <button class="quick-card-top" type="button" aria-pressed="false" aria-label="在首页输入空白代码内容">
+          <span class="quick-icon-badge tone-mint" aria-hidden="true">
+            <svg class="svg-icon svg-icon-lg" viewBox="0 0 24 24" focusable="false">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+              <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"></path>
+            </svg>
+          </span>
+          <span class="quick-copy">
+            <strong class="quick-title">空白代码</strong>
+            <span class="quick-desc">生成零宽字符与隐形前缀</span>
+          </span>
+        </button>
+        <div class="quick-meta-row">
+          <span class="quick-tag">一键复制</span>
+          <a class="quick-jump" href="#/workshop?tab=blank" data-jump="blank" aria-label="在工坊打开空白代码">打开 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-updates">
+      <div class="daily-grid">
+        <div class="surface-card daily-card" id="daily-countdown-card">
+          <div class="daily-top">
+            <span class="daily-eyebrow"><svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m2 0h3"/></svg><span id="daily-cd-label">跨年倒数</span></span>
+            <button id="daily-cd-toggle" class="chip-btn" type="button" title="切换跨年与春节倒数">切春节</button>
+          </div>
+          <div class="daily-cd-main" id="daily-cd-main">— 天 — 时</div>
+          <p class="daily-tagline" id="daily-cd-tagline">正在读取倒计时…</p>
+        </div>
+
+        <div class="surface-card daily-card clickable-card" id="daily-horoscope-card" tabindex="0" role="button" aria-label="查看并切换今日星语">
+          <div class="daily-top">
+            <span class="daily-eyebrow"><svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14a9 9 0 0 1-11-11A9 9 0 1 0 20 14Zm-3-11v6M14 6h6"/></svg>今日星语</span>
+            <span class="score-pill" id="daily-star-score">星运 —%</span>
+          </div>
+          <div class="daily-star-head">
+            <span class="star-symbol" id="daily-star-symbol" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" focusable="false">
+                <path d="M12 3l2.2 5.4L20 10.6l-4.5 3.6 1.5 5.8L12 16.8 7 20l1.5-5.8L4 10.6l5.8-2.2L12 3z"></path>
+              </svg>
+            </span>
+            <strong id="daily-star-name">白羊座</strong>
+            <span class="muted small" id="daily-star-date"></span>
+          </div>
+          <p class="daily-tagline" id="daily-star-yi">点击查看完整今日运势与切换星座</p>
+        </div>
+      </div>
+
+      <!-- 最近一次抽奖 -->
+      <div class="surface-card lottery-teaser" id="home-lottery-card">
+        <div class="teaser-head">
+          <div class="teaser-title-wrap">
+            <h2>最近开奖</h2>
+            <span class="badge ghost-badge" id="home-lottery-count">0 条记录</span>
+          </div>
+          <div class="teaser-actions">
+            <a href="#/lottery">全部记录 <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <h3 id="home-lottery-title" class="hidden"></h3>
+        <div id="home-lottery-body" class="teaser-body">
+          <p class="muted small">正在读取最近开奖记录…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================== 2. 用户查档结果 -->
+  <section id="view-profile" class="view-shell editorial-shell hidden" aria-label="用户档案详情">
+    <div class="subpage-bar">
+      <button id="prof-back-home" class="btn ghost small" type="button">
+        <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M15 18l-6-6 6-6"></path>
+        </svg>
+        <span>返回首页</span>
+      </button>
+      <form id="prof-search-form" class="inline-search-card" autocomplete="off">
+        <div class="seg-mini" id="prof-type-seg" role="group" aria-label="查询类型">
+          <button class="seg-mini-btn active" type="button" data-type="username" aria-pressed="true">用户名</button>
+          <button class="seg-mini-btn" type="button" data-type="uid" aria-pressed="false">内部数字 ID</button>
+          <button class="seg-mini-btn" type="button" data-type="tieba_uid" aria-pressed="false">贴吧号</button>
+          <button class="seg-mini-btn" type="button" data-type="netease_id" aria-pressed="false">网易云 ID</button>
+        </div>
+        <div class="inline-search-input-row">
+          <input id="prof-search-input" class="input small" type="text" placeholder="切换查询其他账号" aria-label="输入要查询的账号">
+          <button id="prof-search-btn" class="btn primary small" type="submit">查询</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="prof-status" class="surface-card state-box">
+      <p class="muted">请输入贴吧用户名、内部数字 ID、贴吧号或网易云 ID 开始查询。</p>
+    </div>
+
+    <div class="profile-sheet">
+      <article id="prof-card" class="surface-card profile-hero hidden">
+        <div class="profile-top">
+          <div class="profile-avatar-wrap">
+            <img id="prof-avatar" class="profile-avatar" alt="用户头像">
+            <div id="prof-avatar-fallback" class="profile-avatar-fallback hidden" aria-hidden="true">贴</div>
+            <span id="prof-crown" class="profile-crown hidden" title="贴吧会员"></span>
+          </div>
+
+          <div class="profile-identity">
+            <div class="profile-head-row">
+              <div class="profile-name-block">
+                <div class="profile-name-row">
+                  <h1 id="prof-name">—</h1>
+                  <span id="prof-sex" class="sex-dot hidden" role="img" aria-label="性别"></span>
+                  <span id="prof-platform-badge" class="meta-pill soft-pill hidden">贴吧</span>
+                </div>
+                <p id="prof-subname" class="muted small hidden"></p>
+                <p id="prof-intro" class="profile-intro"></p>
+              </div>
+              <div class="profile-quick-actions" id="prof-actions">
+                <button id="prof-btn-card" class="btn accent small" type="button" title="弹出旧版主页截图">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+                    <circle cx="9.5" cy="10.5" r="2"></circle>
+                    <path d="M14.5 9.5h3.5M14.5 13h3.5"></path>
+                  </svg>
+                  <span>旧版截图</span>
+                </button>
+                <button id="prof-btn-collage" class="btn ghost small" type="button">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6"></rect>
+                    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6"></rect>
+                    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6"></rect>
+                    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6"></rect>
+                  </svg>
+                  <span>拼图</span>
+                </button>
+                <button id="prof-btn-open-collage" class="btn accent small hidden" type="button">打开拼图 (0)</button>
+                <button id="prof-btn-watch" class="btn ghost small" type="button" title="添加到监控提醒并自动追踪新动态">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                  </svg>
+                  <span>盯 TA</span>
+                </button>
+                <button id="prof-btn-watch-ip" class="btn ghost small hidden" type="button">
+                  <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                  <span>监控此 IP</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-strip" id="prof-kpis"></div>
+
+        <div class="profile-info-rows">
+          <div id="prof-growth-wrap" class="info-row hidden">
+            <span class="info-row-label">成长</span>
+            <div class="info-row-body growth-inline">
+              <strong class="growth-lv-text" id="prof-growth-lv">Lv.0</strong>
+              <progress id="prof-growth-progress" class="growth-progress" value="0" max="100"></progress>
+              <span class="growth-score-text" id="prof-growth-text"></span>
+            </div>
+          </div>
+
+          <div id="prof-vip-row" class="info-row hidden">
+            <span class="info-row-label">会员</span>
+            <div class="info-row-body vip-inline" id="prof-vip-line"></div>
+          </div>
+
+          <div id="prof-meta-row" class="info-row">
+            <span class="info-row-label">资料</span>
+            <div id="prof-meta" class="info-row-body profile-meta-inline"></div>
+          </div>
+        </div>
+      </article>
+
+      <div id="prof-analysis" class="surface-card analysis-card hidden">
+        <div class="tabs-underline" id="prof-tabs" role="tablist" aria-label="档案详情标签">
+          <button id="prof-tab-status" class="tab-pill active" type="button" role="tab" aria-selected="true" aria-controls="prof-panel-status" data-tab="status">
+            <span>昵称</span>
+            <span id="prof-status-badge" class="tab-status-tag ok">正常</span>
+          </button>
+          <button id="prof-tab-history" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="prof-panel-history" data-tab="history">
+            <span>历史昵称</span>
+            <span id="prof-history-badge" class="tab-mini-count hidden">0</span>
+          </button>
+          <button id="prof-tab-posts" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="prof-panel-posts" data-tab="posts">
+            <span>发言</span>
+          </button>
+          <button id="prof-tab-forums" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="prof-panel-forums" data-tab="forums">
+            <span>关注的吧</span>
+          </button>
+        </div>
+
+        <div id="prof-panel-status" class="tab-panel" role="tabpanel" aria-labelledby="prof-tab-status"></div>
+
+        <div id="prof-panel-history" class="tab-panel hidden" role="tabpanel" aria-labelledby="prof-tab-history">
+          <div id="prof-history-body" class="panel-list"></div>
+        </div>
+
+        <div id="prof-panel-posts" class="tab-panel hidden" role="tabpanel" aria-labelledby="prof-tab-posts">
+          <div class="post-kind-shell" id="prof-post-kind" role="group" aria-label="发言类型">
+            <button class="seg-mini-btn post-kind-btn active" type="button" data-kind="thread" aria-pressed="true">
+              <span id="prof-post-kind-thread-label">发帖</span>
+            </button>
+            <button class="seg-mini-btn post-kind-btn" type="button" data-kind="reply" aria-pressed="false">
+              <span id="prof-post-kind-reply-label">回复</span>
+            </button>
+          </div>
+          <div class="posts-util-bar">
+            <div id="prof-posts-meta" class="muted small"></div>
+            <div class="posts-util-actions">
+              <button id="prof-posts-export-json" class="chip-btn hidden" type="button">导出 JSON</button>
+              <button id="prof-posts-export-csv" class="chip-btn hidden" type="button">导出 CSV</button>
+            </div>
+          </div>
+          <div id="prof-posts-banner" class="posts-source-banner hidden"></div>
+          <div id="prof-posts-forums" class="posts-forum-filter hidden"></div>
+          <div id="prof-posts-body" class="panel-list"></div>
+          <div id="prof-posts-more-wrap" class="load-more hidden">
+            <button id="prof-posts-more" class="btn ghost small" type="button">加载更多发言</button>
+          </div>
+        </div>
+
+        <div id="prof-panel-forums" class="tab-panel hidden" role="tabpanel" aria-labelledby="prof-tab-forums">
+          <div id="prof-forums-body" class="forums-grid"></div>
+          <div id="prof-forums-more-wrap" class="load-more hidden">
+            <button id="prof-forums-more" class="btn ghost small" type="button">加载更多关注的吧</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================== 3. 生成工坊 -->
+  <section id="view-workshop" class="view-shell editorial-shell hidden" aria-label="生成工坊">
+    <div class="section-head">
+      <div>
+        <h1 class="section-title">生成工坊</h1>
+        <p class="section-sub">纯浏览器 Canvas 本地渲染 · 不上传自定义图片 · 一键复制与导出高清 PNG</p>
+      </div>
+      <div class="tabs-bar compact-tabs" id="ws-tabs" role="tablist" aria-label="工坊功能标签">
+        <button id="ws-tab-card" class="tab-pill active" type="button" role="tab" aria-selected="true" aria-controls="ws-panel-card" data-tab="card">旧版截图</button>
+        <button id="ws-tab-collage" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="ws-panel-collage" data-tab="collage">ID 拼图</button>
+        <button id="ws-tab-blank" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="ws-panel-blank" data-tab="blank">空白代码生成</button>
+      </div>
+    </div>
+
+    <!-- 3A: 旧版截图 -->
+    <div id="ws-panel-card" class="surface-card ws-panel" role="tabpanel" aria-labelledby="ws-tab-card">
+      <form id="ws-card-form" class="ws-fetch-bar" autocomplete="off">
+        <div class="seg-mini" id="ws-card-type-seg" role="group" aria-label="ID 类型">
+          <button class="seg-mini-btn active" type="button" data-type="username" aria-pressed="true">用户名</button>
+          <button class="seg-mini-btn" type="button" data-type="uid" aria-pressed="false">内部数字 ID</button>
+          <button class="seg-mini-btn" type="button" data-type="tieba_uid" aria-pressed="false">贴吧号</button>
+        </div>
+        <div class="ws-fetch-input-row">
+          <input id="ws-card-query" class="input" type="text" placeholder="输入贴吧用户名 / 内部数字 ID / 贴吧号" aria-label="输入贴吧账号">
+          <button id="ws-card-fetch" class="btn primary" type="submit">读取并生成</button>
+        </div>
+      </form>
+
+      <div class="ws-card-grid">
+        <div class="ws-canvas-col">
+          <div class="canvas-stage">
+            <canvas id="ws-card-canvas" width="1500" height="1272" aria-label="旧版资料卡预览"></canvas>
+          </div>
+          <div class="canvas-actions">
+            <button id="ws-card-copy" class="btn primary" type="button">复制图片</button>
+            <button id="ws-card-save" class="btn" type="button">保存为图片 (PNG)</button>
+          </div>
+        </div>
+
+        <div class="ws-controls-col">
+          <div class="ctrl-group">
+            <span class="ctrl-label">自定义头像（本地合成）</span>
+            <input id="ws-card-avatar-file" class="hidden" type="file" accept="image/*" aria-label="选择本地自定义头像图片">
+            <div class="btn-row">
+              <button id="ws-card-avatar-btn" class="btn ghost small" type="button">上传本地头像</button>
+              <button id="ws-card-avatar-reset" class="btn ghost small" type="button">恢复默认</button>
+            </div>
+            <p class="hint">仅在当前浏览器本地绘制，不会上传到服务器。</p>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label">皇冠样式</span>
+            <div class="seg-mini" id="ws-card-crown-seg" role="group" aria-label="皇冠样式">
+              <button class="seg-mini-btn active" type="button" data-crown="auto" aria-pressed="true">恢复原样</button>
+              <button class="seg-mini-btn" type="button" data-crown="none" aria-pressed="false">隐藏皇冠</button>
+              <button class="seg-mini-btn" type="button" data-crown="classic" aria-pressed="false">经典基础</button>
+              <button class="seg-mini-btn" type="button" data-crown="year5" aria-pressed="false">年费5级</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label">位置栏文案</span>
+            <div class="seg-mini" id="ws-card-loc-seg" role="group" aria-label="位置栏文案">
+              <button class="seg-mini-btn active" type="button" data-loc="classic" aria-pressed="true">未共享位置（经典）</button>
+              <button class="seg-mini-btn" type="button" data-loc="ip" aria-pressed="false">显示 IP 属地</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="ws-card-name">显示名称</label>
+            <input id="ws-card-name" class="input small" type="text" placeholder="贴吧用户名或昵称">
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="ws-card-age">吧龄信息</label>
+            <input id="ws-card-age" class="input small" type="text" placeholder="例如：吧龄：16.2年">
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="ws-card-sig">自定义签名</label>
+            <textarea id="ws-card-sig" class="input" rows="3" placeholder="输入想展示在旧版名片底部的个性签名…"></textarea>
+            <button id="ws-card-apply" class="btn small wide" type="button">应用文字与签名</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3B: ID 拼图 -->
+    <div id="ws-panel-collage" class="surface-card ws-panel hidden" role="tabpanel" aria-labelledby="ws-tab-collage">
+      <div class="collage-input-box">
+        <div class="ctrl-head-row">
+          <label class="ctrl-label" for="ws-collage-input">输入多名贴吧用户名（空格、逗号或换行分隔，最多 16 个）</label>
+          <span id="ws-collage-count" class="muted small">0 / 16</span>
+        </div>
+        <textarea id="ws-collage-input" class="input" rows="3" placeholder="例如：&#10;张三 李四 王五&#10;或者从查档结果页点击「加入 ID 拼图」"></textarea>
+        <div class="btn-row">
+          <button id="ws-collage-run" class="btn primary" type="button">批量拉取并生成拼图</button>
+          <button id="ws-collage-clear" class="btn ghost" type="button">清空列表</button>
+        </div>
+        <div id="ws-collage-notice" class="notice-bar hidden"></div>
+      </div>
+
+      <div class="collage-toolbar">
+        <div class="toolbar-item">
+          <span class="ctrl-label">排版模式</span>
+          <div class="seg-mini" id="ws-collage-style" role="group" aria-label="排版模式">
+            <button class="seg-mini-btn active" type="button" data-style="plate" aria-pressed="true">纯净铭牌</button>
+            <button class="seg-mini-btn" type="button" data-style="classic" aria-pressed="false">经典全貌</button>
+          </div>
+        </div>
+
+        <div class="toolbar-item">
+          <span class="ctrl-label">皇冠样式</span>
+          <div class="seg-mini" id="ws-collage-crown" role="group" aria-label="皇冠样式">
+            <button class="seg-mini-btn active" type="button" data-crown="auto" aria-pressed="true">恢复原样</button>
+            <button class="seg-mini-btn" type="button" data-crown="none" aria-pressed="false">隐藏</button>
+            <button class="seg-mini-btn" type="button" data-crown="classic" aria-pressed="false">经典</button>
+            <button class="seg-mini-btn" type="button" data-crown="year5" aria-pressed="false">年费5级</button>
+          </div>
+        </div>
+
+        <div class="toolbar-item">
+          <span class="ctrl-label">单卡换头像</span>
+          <div class="inline-picker">
+            <select id="ws-collage-slot" class="input small" aria-label="选择要更换头像的卡片">
+              <option value="">请先生成拼图</option>
+            </select>
+            <input id="ws-collage-avatar-file" class="hidden" type="file" accept="image/*" aria-label="选择单卡自定义头像图片">
+            <button id="ws-collage-avatar-btn" class="btn ghost small" type="button" disabled>换头像</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-stage collage-stage">
+        <canvas id="ws-collage-canvas" width="1200" height="720" aria-label="ID 拼图预览"></canvas>
+      </div>
+
+      <div class="canvas-actions">
+        <button id="ws-collage-copy" class="btn primary" type="button">复制图片</button>
+        <button id="ws-collage-save" class="btn" type="button">保存大图 (PNG)</button>
+      </div>
+    </div>
+
+    <!-- 3C: 空白代码生成 -->
+    <div id="ws-panel-blank" class="surface-card ws-panel hidden" role="tabpanel" aria-labelledby="ws-tab-blank">
+      <div class="ctrl-group">
+        <label class="ctrl-label" for="ws-blank-input">输入文本（选择纯空白代码模式可留空）</label>
+        <textarea id="ws-blank-input" class="input" rows="3" placeholder="输入想做隐形处理或占位的贴吧 ID / 文本…"></textarea>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">生成模式</span>
+        <div class="blank-modes" id="ws-blank-modes" role="group" aria-label="空白代码生成模式">
+          <button class="mode-tile active" type="button" data-mode="fe00" aria-pressed="true">
+            <strong>隐形变体前缀</strong>
+            <span>U+FE00 · 前置变体选择符</span>
+          </button>
+          <button class="mode-tile" type="button" data-mode="zwj" aria-pressed="false">
+            <strong>零宽连接</strong>
+            <span>U+200D · 字间隐形连接</span>
+          </button>
+          <button class="mode-tile" type="button" data-mode="wj" aria-pressed="false">
+            <strong>隐形间隔</strong>
+            <span>U+2060 · 单词连接符间隔</span>
+          </button>
+          <button class="mode-tile" type="button" data-mode="blank" aria-pressed="false">
+            <strong>纯空白代码</strong>
+            <span>盲文空白 / 不可见占位</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="ws-blank-run" class="btn primary" type="button">生成空白代码</button>
+      </div>
+
+      <div id="ws-blank-result" class="blank-result hidden">
+        <div class="blank-result-head">
+          <div class="chip-row">
+            <span class="meta-chip">显示宽度 <b id="ws-blank-width">0</b></span>
+            <span class="meta-chip">实际字符数 <b id="ws-blank-chars">0</b></span>
+          </div>
+          <button id="ws-blank-copy" class="btn primary small" type="button">一键复制结果</button>
+        </div>
+        <p id="ws-blank-hint" class="hint"></p>
+        <div class="blank-preview-box">
+          <span class="blank-quote">「</span><code id="ws-blank-output" class="blank-output-text"></code><span class="blank-quote">」</span>
+        </div>
+        <div id="ws-blank-codepoints" class="codepoints-strip"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================== 4. 福利抽奖与核验 -->
+  <section id="view-lottery" class="view-shell editorial-shell hidden" aria-label="福利抽奖与核验">
+    <div class="section-head">
+      <div>
+        <h1 class="section-title">福利抽奖与公证核验</h1>
+        <p class="section-sub">查看中奖名单、继续分轮活动，或使用核验码与凭证复核结果。</p>
+      </div>
+      <div class="tabs-bar compact-tabs" id="lot-tabs" role="tablist" aria-label="抽奖功能标签">
+        <button id="lot-tab-records" class="tab-pill active" type="button" role="tab" aria-selected="true" aria-controls="lot-panel-records" data-tab="records">往期与分轮活动</button>
+        <button id="lot-tab-run" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="lot-panel-run" data-tab="run">新建 / 续抽</button>
+        <button id="lot-tab-verify" class="tab-pill" type="button" role="tab" aria-selected="false" aria-controls="lot-panel-verify" data-tab="verify">凭码 / 凭证核验</button>
+      </div>
+    </div>
+
+    <!-- 4A: 往期与分轮活动 -->
+    <div id="lot-panel-records" role="tabpanel" aria-labelledby="lot-tab-records">
+      <div class="lot-records-bar">
+        <div class="lot-records-bar-left">
+          <span class="muted small">本地公证存档</span>
+          <span id="lot-total-badge" class="badge ghost-badge">0 条</span>
+        </div>
+        <button id="lot-refresh-btn" class="btn ghost small" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+          <span>刷新记录</span>
+        </button>
+      </div>
+
+      <div class="records-filter" role="search">
+        <input id="lot-record-search" type="search" class="input" placeholder="搜索原帖 ID、活动或奖品名称" aria-label="搜索开奖记录" maxlength="120">
+        <button id="lot-record-clear" class="btn ghost small hidden" type="button">清空</button>
+        <span id="lot-record-count" class="muted small" role="status"></span>
+      </div>
+      <div id="lot-records-empty" class="surface-card lot-empty-card hidden">
+        <div class="empty-emblem" aria-hidden="true">
+          <svg class="svg-icon empty-svg" viewBox="0 0 24 24" focusable="false">
+            <path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"></path>
+            <rect x="2" y="7" width="20" height="5" rx="1.5"></rect>
+            <path d="M12 22V7"></path>
+            <path d="M12 7H7.8a2.3 2.3 0 1 1 0-4.6C10.4 2.4 12 7 12 7z"></path>
+            <path d="M12 7h4.2a2.3 2.3 0 1 0 0-4.6C13.6 2.4 12 7 12 7z"></path>
+          </svg>
+        </div>
+        <h2>还没有本地开奖记录</h2>
+        <p class="muted">支持单次多奖项开奖、分轮续抽去重、SHA-256 三重指纹公示与任意离线 proof.json 复核。</p>
+        <div class="lot-empty-actions">
+          <button id="lot-empty-go-run" class="btn primary" type="button">发起首次抽奖 ▸</button>
+          <button id="lot-empty-go-verify" class="btn ghost" type="button">离线凭证核验</button>
+        </div>
+      </div>
+
+      <div id="lot-campaigns-card" class="surface-card lot-block">
+        <div class="block-head">
+          <h2>分轮活动</h2>
+        </div>
+        <div id="lot-campaigns" class="campaign-grid"></div>
+        <p id="lot-campaigns-empty" class="hint hidden">还没有分轮抽奖活动，可在「新建 / 续抽」中创建分轮活动。</p>
+      </div>
+
+      <div id="lot-draws-card" class="surface-card lot-block">
+        <div class="block-head">
+          <h2>开奖记录</h2>
+        </div>
+        <div id="lot-draws" class="draw-list"></div>
+        <p id="lot-draws-empty" class="hint hidden">还没有开奖记录，点击「新建 / 续抽」开始你的第一次公证抽奖。</p>
+      </div>
+
+      <button id="lot-record-more" type="button" class="btn wide hidden">加载更多记录</button>
+      <div id="lot-detail" class="surface-card lot-block hidden">
+        <div class="detail-head">
+          <div>
+            <div class="detail-title-row">
+              <h2 id="lot-detail-title">开奖详情</h2>
+              <span id="lot-detail-round" class="badge hidden"></span>
+            </div>
+            <p id="lot-detail-sub" class="muted small"></p>
+          </div>
+          <div class="detail-actions">
+            <button id="lot-btn-copy-post" class="btn primary small" type="button">复制贴吧开奖文案</button>
+            <button id="lot-btn-view-report" class="btn small" type="button">查看公示页</button>
+            <a id="lot-btn-open-report" class="btn ghost small" target="_blank" rel="noreferrer" href="#">新窗口</a>
+            <button id="lot-btn-go-verify" class="btn accent small" type="button">核验本场</button>
+          </div>
+        </div>
+
+        <div id="lot-detail-stats" class="chip-row"></div>
+
+        <div class="csv-bar">
+          <span class="muted small">导出 CSV：</span>
+          <a id="lot-csv-winners" class="btn ghost small" download href="#">中奖名单</a>
+          <a id="lot-csv-backup" class="btn ghost small" download href="#">候补名单</a>
+          <a id="lot-csv-participants" class="btn ghost small" download href="#">去重参与者</a>
+          <a id="lot-csv-all" class="btn ghost small" download href="#">全量汇总</a>
+        </div>
+
+        <details class="lot-proof-info">
+          <summary>查看算法、随机种子与校验指纹</summary>
+          <div id="lot-detail-proof" class="proof-strip"></div>
+        </details>
+
+        <div class="table-section">
+          <h3>中奖名单（按楼层排序）</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>序号</th>
+                  <th>奖项</th>
+                  <th>楼层</th>
+                  <th>用户</th>
+                  <th>核验码</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="lot-winners-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="lot-backup-section" class="table-section hidden">
+          <h3>候补名单</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>顺位</th>
+                  <th>楼层</th>
+                  <th>用户</th>
+                  <th>核验码</th>
+                </tr>
+              </thead>
+              <tbody id="lot-backup-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="table-section">
+          <h3>贴吧开奖文案预览</h3>
+          <textarea id="lot-tieba-post" class="input mono-area" rows="5" readonly aria-label="贴吧开奖文案预览"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4B: 新建 / 续抽 -->
+    <div id="lot-panel-run" class="surface-card lot-block hidden" role="tabpanel" aria-labelledby="lot-tab-run">
+      <div class="block-head">
+        <h2>发起抽奖 / 续抽下一轮</h2>
+        <div class="seg-mini" id="lot-run-mode" role="group" aria-label="抽奖模式">
+          <button class="seg-mini-btn active" type="button" data-mode="draw" aria-pressed="true">单次开奖</button>
+          <button class="seg-mini-btn" type="button" data-mode="round" aria-pressed="false">分轮活动</button>
+        </div>
+      </div>
+
+      <form id="lot-run-form" class="lot-form" autocomplete="off">
+        <div class="grid2">
+          <label class="span-2">帖子链接或 TID
+            <input id="lot-tid" class="input" type="text" placeholder="https://tieba.baidu.com/p/123456789 或纯数字 TID" required>
+          </label>
+        </div>
+
+        <div id="lot-fields-draw" class="grid2">
+          <label class="span-2">奖项配置（每行一个「名称=数量」，或逗号分隔）
+            <textarea id="lot-prizes" class="input" rows="2" placeholder="例如：KFC=20&#10;或者：一等奖=1, 二等奖=5">奖品=10</textarea>
+          </label>
+        </div>
+
+        <div id="lot-fields-round" class="grid2 hidden">
+          <label>活动 ID（留空新建，填已有 ID 即续抽下一轮）
+            <input id="lot-campaign-id" class="input" type="text" placeholder="例如 campaign:campaign_123456">
+          </label>
+          <label>奖品名称
+            <input id="lot-prize-name" class="input" type="text" placeholder="例如：瑞幸咖啡" value="福利奖品">
+          </label>
+          <label>活动总名额（0 为不限）
+            <input id="lot-total" class="input" type="number" min="0" value="50">
+          </label>
+          <label>本轮抽取人数
+            <input id="lot-per-round" class="input" type="number" min="1" value="10">
+          </label>
+        </div>
+
+        <div class="grid2">
+          <label>候补人数
+            <input id="lot-backup" class="input" type="number" min="0" value="5">
+          </label>
+          <label>楼层范围（可选，如 2-1000）
+            <input id="lot-floor-range" class="input" type="text" placeholder="留空表示全部楼层">
+          </label>
+          <label>回复须含关键词（可选）
+            <input id="lot-keyword" class="input" type="text" placeholder="例如：参加">
+          </label>
+          <label>最少字数限制（0 为不限）
+            <input id="lot-min-length" class="input" type="number" min="0" value="0">
+          </label>
+          <label>采集范围
+            <select id="lot-pages-mode" class="input">
+              <option value="prefix">自动全量或前 N 页</option>
+              <option value="range">指定页段</option>
+            </select>
+          </label>
+          <label>前 N 页（0 为全量，最多采集 200 页）
+            <input id="lot-pages" class="input" type="number" min="0" max="200" value="0">
+          </label>
+          <label class="hidden">页码与范围（逗号分隔）
+            <input id="lot-page-range" class="input" type="text" placeholder="例如 2,4-6" disabled>
+          </label>
+          <label>请求间隔（秒）
+            <input id="lot-delay" class="input" type="number" step="0.05" min="0.3" max="5" value="0.35">
+          </label>
+          <label class="span-2">自定义随机种子（留空将自动生成安全随机种子）
+            <input id="lot-seed" class="input" type="text" placeholder="例如：2026-spring-draw 或 32 位十六进制">
+          </label>
+          <label class="span-2">黑名单（每行一项，可选）
+            <textarea id="lot-blacklist" class="input" rows="2" placeholder="每行填一个要排除的用户名、昵称或内部数字 ID"></textarea>
+          </label>
+        </div>
+
+        <div class="check-row">
+          <label class="checkline"><input id="lot-exclude-op" type="checkbox" checked><span>排除楼主</span></label>
+          <label class="checkline"><input id="lot-allow-repeat" type="checkbox"><span>允许同一用户重复中奖</span></label>
+          <label class="checkline"><input id="lot-weight-replies" type="checkbox"><span>按回复次数加权</span></label>
+        </div>
+
+        <div class="btn-row">
+          <button id="lot-run-btn" class="btn primary cta-pill" type="submit">开始抓取并公证开奖</button>
+        </div>
+      </form>
+
+      <div id="lot-job-box" class="job-box hidden">
+        <div class="job-title"><span class="spinner"></span><span id="lot-job-status">抽奖任务排队中…</span></div>
+        <div id="lot-job-logs" class="job-logs"></div>
+      </div>
+    </div>
+
+    <!-- 4C: 凭码 / 凭证核验 -->
+    <div id="lot-panel-verify" class="surface-card lot-block hidden" role="tabpanel" aria-labelledby="lot-tab-verify">
+      <div class="block-head">
+        <h2>凭码与公证凭证核验</h2>
+        <div class="seg-mini" id="lot-verify-mode" role="group" aria-label="核验方式">
+          <button class="seg-mini-btn active" type="button" data-mode="saved" aria-pressed="true">已存记录核验</button>
+          <button class="seg-mini-btn" type="button" data-mode="offline" aria-pressed="false">粘贴 proof.json 离线核验</button>
+        </div>
+      </div>
+
+      <form id="lot-verify-saved-form" class="lot-form" autocomplete="off">
+        <div class="grid2">
+          <label>选择已存抽奖记录
+            <select id="lot-verify-draw" class="input">
+              <option value="">— 请选择开奖记录 —</option>
+            </select>
+          </label>
+          <label>核验码（可选，如 TL-XXXX-YYYY）
+            <input id="lot-verify-code" class="input" type="text" placeholder="输入个人中奖核验码，留空则复核整场">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="lot-verify-saved-btn" class="btn primary" type="submit">执行公证复核</button>
+        </div>
+      </form>
+
+      <form id="lot-verify-offline-form" class="lot-form hidden" autocomplete="off">
+        <div class="grid2">
+          <label class="span-2">proof.json 内容
+            <textarea id="lot-verify-proof" class="input mono-area" rows="6" placeholder="粘贴完整的 proof.json 文本"></textarea>
+          </label>
+          <label class="span-2">replies.jsonl 内容（单次粘贴核验的完整请求体上限为 16 MiB，含 proof.json 和 JSON 编码开销。超限时可用已存记录或命令行 lottery.py verify）
+            <textarea id="lot-verify-jsonl" class="input mono-area" rows="4" placeholder="粘贴原始 replies.jsonl（每行一条 JSON 回复）"></textarea>
+          </label>
+          <label class="span-2">核验码（可选）
+            <input id="lot-verify-offline-code" class="input" type="text" placeholder="TL-XXXX-YYYY">
+          </label>
+        </div>
+        <div class="btn-row">
+          <button id="lot-verify-offline-btn" class="btn primary" type="submit">开始离线复核</button>
+        </div>
+      </form>
+
+      <div id="lot-verify-result" class="verify-result hidden"></div>
+    </div>
+  </section>
+
+  <!-- ================================================== 5. 瓜田雷达（宽屏工作区） -->
+  <section id="view-radar" class="view-shell radar-shell hidden" data-pane="sources" aria-label="瓜田雷达工作区">
+    <div class="section-head">
+      <div>
+        <h1 class="section-title">瓜田雷达</h1>
+        <p class="section-sub">多帖实时追踪 · 关键楼层标星 · 跨帖事件聚类与 AI 吃瓜报告</p>
+      </div>
+      <div class="radar-bar">
+        <div class="statusline">
+          <span id="monitor-pill" class="pill"><i></i><span>连接中</span></span>
+          <span id="uptime" class="muted small"></span>
+          <div id="stats" class="stat-chips"></div>
+        </div>
+        <div class="radar-bar-actions">
+          <button id="btn-refresh" class="btn ghost small" type="button" title="刷新监控数据">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+              <path d="M21 3v6h-6"></path>
+            </svg>
+            <span>刷新</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="radar-panes" class="pane-switch" role="group" aria-label="雷达面板">
+      <button type="button" data-pane="sources" aria-pressed="true">监控与存档</button>
+      <button type="button" data-pane="thread" aria-pressed="false">楼层</button>
+      <button type="button" data-pane="reports" aria-pressed="false">报告与事件</button>
+    </div>
+    <div class="layout">
+      <!-- 左：监控源 -->
+      <aside class="rail panel">
+        <div class="panel-head">
+          <h2>监控源</h2>
+          <span id="source-count" class="badge">0</span>
+        </div>
+
+        <div class="add-box">
+          <div class="seg" id="kind-seg" role="group" aria-label="监控源类型">
+            <button class="seg-btn active" type="button" data-kind="thread" aria-pressed="true">盯帖</button>
+            <button class="seg-btn" type="button" data-kind="forum" aria-pressed="false">盯吧</button>
+            <button class="seg-btn" type="button" data-kind="user" aria-pressed="false">盯人</button>
+            <button class="seg-btn" type="button" data-kind="hot" aria-pressed="false">热榜</button>
+          </div>
+          <select id="add-id-type" class="input hidden" aria-label="盯人账号类型">
+            <option value="auto">自动识别</option>
+            <option value="username">用户名</option>
+            <option value="uid">内部数字 ID</option>
+            <option value="tieba_uid">贴吧号</option>
+          </select>
+          <input id="add-key" class="input" autocomplete="off"
+                 placeholder="贴吧链接 / tid" aria-label="输入贴吧帖子链接、吧名或用户名">
+          <div class="add-row">
+            <select id="add-interval" class="input" aria-label="巡检间隔">
+              <option value="60">每 1 分钟</option>
+              <option value="120" selected>每 2 分钟</option>
+              <option value="300">每 5 分钟</option>
+              <option value="900">每 15 分钟</option>
+            </select>
+            <button id="btn-add" class="btn primary" type="button">添加</button>
+          </div>
+          <label id="add-forum-opts" class="checkline hidden">
+            <input type="checkbox" id="add-auto-watch">
+            <span>自动开盯高回复新帖</span>
+          </label>
+          <div class="example-row">
+            <span class="example-label">示例</span>
+            <button id="btn-radar-example" class="example-chip" type="button"
+                    data-example="https://tieba.baidu.com/p/11154226751"
+                    title="点按填入示例帖子链接">tieba.baidu.com/p/11154226751</button>
+          </div>
+          <button id="btn-forum" class="btn ghost small wide" type="button">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span>批量扒一个吧</span>
+          </button>
+          <details class="radar-import">
+            <summary>导入 JSONL 楼层</summary>
+            <label class="ctrl-label" for="radar-import-file">每行一条楼层记录，需含 tid 和 floor</label>
+            <input id="radar-import-file" class="input small" type="file" accept=".jsonl,.ndjson,.txt">
+            <button id="btn-import" class="btn ghost small wide" type="button">导入楼层</button>
+            <p id="radar-import-result" class="hint" role="status"></p>
+          </details>
+        </div>
+
+        <div class="source-filters">
+          <div id="source-view" class="seg-mini" role="group" aria-label="查看监控或本地存档">
+            <button type="button" class="seg-mini-btn active" data-list="watch" aria-pressed="true">订阅列表</button>
+            <button type="button" class="seg-mini-btn" data-list="archive" aria-pressed="false">本地存档</button>
+          </div>
+          <input type="search" id="source-filter" class="input small" placeholder="筛选名称、吧名或 ID" aria-label="筛选监控源与本地存档">
+        </div>
+        <div id="sources" class="sources"></div>
+        <div id="archive-threads" class="sources hidden"></div>
+        <div id="source-more-wrap" class="load-more hidden">
+          <button type="button" class="btn ghost small" id="source-more">显示更多</button>
+        </div>
+        <p class="hint source-filter-empty hidden" id="source-filter-empty" role="status"></p>
+        <div id="sources-empty" class="empty small-empty">
+          <div class="empty-emblem small-emblem" aria-hidden="true">
+            <svg class="svg-icon" viewBox="0 0 24 24" focusable="false">
+              <circle cx="12" cy="12" r="8"></circle>
+              <path d="M12 8v8M8 12h8"></path>
+            </svg>
+          </div>
+          <p>还没有在盯的瓜。<br>贴个帖子链接进来，首次会自动全量抓楼层。</p>
+        </div>
+      </aside>
+
+      <!-- 中：楼层流 -->
+      <section class="center panel">
+        <div id="thread-loading" class="empty big-empty hidden" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>正在读取帖子…</p>
+        </div>
+        <div id="thread-empty" class="empty big-empty">
+          <div class="empty-emblem" aria-hidden="true">
+            <svg class="svg-icon empty-svg" viewBox="0 0 24 24" focusable="false">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <path d="M12 12l6.2-6.2"></path>
+              <circle cx="12" cy="12" r="1.4" class="svg-fill"></circle>
+            </svg>
+          </div>
+          <h2>选一个瓜，或者先添加一个</h2>
+          <div class="empty-steps" role="group" aria-label="使用步骤">
+            <span class="step-pill"><b>1</b> 左侧贴链接</span>
+            <span class="step-arrow" aria-hidden="true">→</span>
+            <span class="step-pill"><b>2</b> 自动抓楼层</span>
+            <span class="step-arrow" aria-hidden="true">→</span>
+            <span class="step-pill"><b>3</b> 右侧一键切瓜</span>
+          </div>
+          <p class="muted small">首次全量抓取一个 400 楼的帖子大约需要 10–20 秒。</p>
+        </div>
+
+        <div id="thread-view" class="thread-view hidden">
+          <div class="thread-head">
+            <div class="thread-title-row">
+              <h2 id="thread-title">—</h2>
+              <a id="thread-link" class="icon-link" href="#" target="_blank" rel="noreferrer"
+                 title="打开原帖" aria-label="打开原帖">↗</a>
+            </div>
+            <div id="thread-meta" class="thread-meta"></div>
+            <div class="thread-actions">
+              <button id="btn-poll" class="btn ghost small" type="button">立即抓一次</button>
+              <button id="btn-vision" class="btn ghost small" type="button">识图</button>
+              <button id="btn-more-media" class="btn ghost small hidden" type="button">浏览图片</button>
+              <button id="btn-delete-thread" class="btn ghost small" type="button">删除本帖存档</button>
+              <button id="btn-new-floors" class="btn small accent hidden" type="button">有 0 条新楼层 · 刷新</button>
+            </div>
+          </div>
+
+          <div class="tabs" id="tabs" role="group" aria-label="楼层筛选">
+            <button class="tab active" type="button" data-mode="all" aria-pressed="true">全部楼层</button>
+            <button class="tab" type="button" data-mode="op" aria-pressed="false">只看楼主</button>
+            <button class="tab" type="button" data-mode="hot" aria-pressed="false">高能</button>
+            <button class="tab" type="button" data-mode="starred" aria-pressed="false">我标的瓜点</button>
+          </div>
+
+          <div class="filters">
+            <input id="search" class="input" placeholder="搜楼层内容 / 用户名，回车过滤" aria-label="搜索楼层内容或用户名">
+            <span id="floor-count" class="muted small"></span>
+          </div>
+
+          <div id="floors" class="floors"></div>
+          <div id="load-more-wrap" class="load-more hidden">
+            <button id="btn-load-more" class="btn ghost" type="button">加载更多</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右：统一标签式检查器（切瓜工坊 / 瓜事件 / 事件流） -->
+      <aside class="right">
+        <div class="panel inspector-panel">
+          <div class="inspector-tabs" id="radar-right-tabs" role="tablist" aria-label="右侧工作面板">
+            <button id="radar-rtab-workshop" class="inspector-tab active" type="button" role="tab" aria-selected="true" aria-controls="radar-rpanel-workshop" data-rpanel="workshop">切瓜工坊</button>
+            <button id="radar-rtab-stories" class="inspector-tab" type="button" role="tab" aria-selected="false" aria-controls="radar-rpanel-stories" data-rpanel="stories">
+              <span>瓜事件</span>
+              <span id="radar-tab-stories-count" class="tab-count">0</span>
+            </button>
+            <button id="radar-rtab-events" class="inspector-tab" type="button" role="tab" aria-selected="false" aria-controls="radar-rpanel-events" data-rpanel="events">
+              <span>事件流</span>
+              <span id="radar-tab-events-count" class="tab-count">0</span>
+            </button>
+          </div>
+
+          <div class="inspector-body">
+            <!-- Tab 1: 切瓜工坊 -->
+            <div id="radar-rpanel-workshop" class="inspector-pane workshop" role="tabpanel" aria-labelledby="radar-rtab-workshop">
+              <div class="pane-head">
+                <span class="muted small">选模板 → 生成 → 可截图或存长图</span>
+                <span id="llm-badge" class="badge ghost-badge">本地规则</span>
+              </div>
+              <div id="modes" class="modes"></div>
+
+              <label class="checkline">
+                <input type="checkbox" id="neutral">
+                <span>中立模式：不站队，只陈述事实与各方说法</span>
+              </label>
+              <label class="checkline">
+                <input type="checkbox" id="report-local">
+                <span>仅用本地模板和本地封面</span>
+              </label>
+              <label id="report-cover-wrap" class="checkline hidden">
+                <input type="checkbox" id="report-remote-cover" checked>
+                <span>本次使用远程封面（将帖子标题和统计发送给已配置的生图服务）</span>
+              </label>
+              <textarea id="extra-note" class="input" rows="2" maxlength="500" aria-describedby="extra-note-hint"
+                        placeholder="额外要求（可选）：比如「重点看 200 楼之后的交锋」" aria-label="生成报告的额外要求"></textarea>
+              <p id="extra-note-hint" class="hint compact-hint">额外要求仅在模型生成时生效。直接使用或回退到本地模板时会忽略此项。</p>
+
+              <button id="btn-summarize" class="btn primary wide" type="button">
+                <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z"></path>
+                </svg>
+                <span>生成吃瓜报告</span>
+              </button>
+              <div id="job-box" class="job-box hidden">
+                <div class="job-title"><span class="spinner"></span><span id="job-status">生成中…</span></div>
+                <div id="job-logs" class="job-logs"></div>
+              </div>
+
+              <div class="panel-sub">
+                <h3>历史报告</h3>
+                <div id="report-list" class="report-list"></div>
+                <p id="report-empty" class="hint">这个帖还没有报告。</p>
+              </div>
+            </div>
+
+            <!-- Tab 2: 瓜事件 -->
+            <div id="radar-rpanel-stories" class="inspector-pane hidden" role="tabpanel" aria-labelledby="radar-rtab-stories">
+              <div class="pane-head">
+                <span class="muted small">按参与者与关键词合并多贴时间线</span>
+                <button id="btn-build-stories" class="btn ghost small" type="button">重新聚类</button>
+              </div>
+              <div id="story-list" class="story-list"></div>
+              <p id="story-empty" class="hint pane-empty-hint">还没有合并出事件。添加相关帖子后点「重新聚类」。</p>
+            </div>
+
+            <!-- Tab 3: 事件流 -->
+            <div id="radar-rpanel-events" class="inspector-pane events hidden" role="tabpanel" aria-labelledby="radar-rtab-events">
+              <div class="pane-head">
+                <span class="muted small">新楼层、关键词命中与监控动态</span>
+                <span class="badge ghost-badge">实时</span>
+              </div>
+              <div id="events" class="event-list"></div>
+              <p id="events-empty" class="hint pane-empty-hint">还没有事件，等监控跑一轮后会出现在这里。</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================================================== 6. 监控提醒中心 -->
+  <section id="view-alerts" class="view-shell editorial-shell alerts-shell hidden" data-pane="inbox" aria-label="监控提醒中心">
+    <div class="section-head">
+      <div>
+        <h1 class="section-title">监控提醒中心</h1>
+        <p class="section-sub">按用户、属地或关键词追踪动态。</p>
+      </div>
+      <div class="alerts-head-actions">
+        <button id="alerts-toggle-builder" class="btn primary" type="button" aria-expanded="false" aria-controls="alerts-builder-card">新建规则</button>
+        <button id="alerts-btn-test" class="btn ghost small" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>模拟提醒</span>
+        </button>
+        <button id="alerts-btn-config" class="btn ghost small" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+            <path d="M3 7l9 6 9-6"></path>
+          </svg>
+          <span>通知设置</span>
+        </button>
+        <button id="alerts-btn-refresh" class="btn ghost small" type="button" title="刷新监控与提醒">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+          <span>刷新</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 状态概览条 -->
+    <div class="surface-card alerts-status-bar">
+      <div class="alerts-status-chips">
+        <span id="alerts-mon-pill" class="pill"><i></i><span>连接中</span></span>
+        <span class="stat">启用规则 <b id="alerts-stat-rules">0</b></span>
+        <span class="stat">未读提醒 <b id="alerts-stat-unread">0</b></span>
+        <span class="stat">累计提醒 <b id="alerts-stat-total">0</b></span>
+        <span class="stat hidden" id="alerts-backlog" role="status"></span>
+      </div>
+      <button id="alerts-email-chip" class="email-status-chip" type="button" title="点击配置提醒与邮箱通道">
+        <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+          <path d="M3 7l9 6 9-6"></path>
+        </svg>
+        <span id="alerts-email-chip-text">邮箱暂未接入 · 仅站内与预览</span>
+      </button>
+    </div>
+
+    <!-- 一键快捷预设 + 规则创建/编辑表单 -->
+    <div id="alerts-builder-card" class="surface-card alerts-builder-card hidden">
+      <div class="alerts-builder-head">
+        <div class="alerts-builder-title-wrap">
+          <h2 id="alerts-form-title">新建监控规则</h2>
+          <span id="alerts-form-badge" class="badge ghost-badge hidden"></span>
+        </div>
+        <div class="alerts-presets" id="alerts-presets" role="group" aria-label="快捷监控预设">
+          <button class="preset-pill active" type="button" data-preset="ip" aria-pressed="true">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            <span>盯某 IP 发帖</span>
+          </button>
+          <button class="preset-pill" type="button" data-preset="user" aria-pressed="false">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M5 20a7 7 0 0 1 14 0"></path>
+            </svg>
+            <span>盯某人发帖</span>
+          </button>
+          <button class="preset-pill" type="button" data-preset="forum_ip" aria-pressed="false">
+            <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <path d="M12 12l6-6"></path>
+            </svg>
+            <span>吧内 IP + 关键词</span>
+          </button>
+        </div>
+      </div>
+
+      <form id="alerts-rule-form" class="alerts-rule-form" autocomplete="off">
+        <div class="alerts-scope-row">
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="rule-scope-kind">监控范围</label>
+            <select id="rule-scope-kind" class="input">
+              <option value="all">全部监控源</option>
+              <option value="forum">指定贴吧</option>
+              <option value="thread">指定帖子</option>
+              <option value="user">指定用户</option>
+            </select>
+          </div>
+
+          <div id="rule-scope-key-wrap" class="ctrl-group hidden">
+            <label class="ctrl-label" for="rule-scope-key" id="rule-scope-key-label">范围目标</label>
+            <select id="rule-id-type" class="input hidden" aria-label="指定用户的账号类型">
+              <option value="auto">自动识别</option>
+              <option value="username">用户名</option>
+              <option value="uid">内部数字 ID</option>
+              <option value="tieba_uid">贴吧号</option>
+            </select>
+            <input id="rule-scope-key" class="input" type="text" placeholder="输入吧名、帖子链接或贴吧账号">
+            <label id="rule-auto-source-wrap" class="checkline compact-check">
+              <input id="rule-auto-source" type="checkbox" checked>
+              <span>自动加入后台监控源（保存规则同时自动开盯）</span>
+            </label>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label" for="rule-name">规则名称（可选）</label>
+            <input id="rule-name" class="input" type="text" placeholder="留空自动生成，如：憨批吧 · 浙江 IP 提醒">
+          </div>
+        </div>
+
+        <div class="alerts-filters-grid">
+          <div id="rule-field-ip" class="ctrl-group filter-box field-highlight">
+            <label class="ctrl-label" for="rule-ip-filters">IP 属地筛选</label>
+            <input id="rule-ip-filters" class="input" type="text" placeholder="例如：浙江, 广东, 上海">
+            <div id="rule-hot-ips" class="hot-ip-row" role="group" aria-label="热门属地快选">
+              <span class="hot-ip-label">快选</span>
+              <button class="hot-ip-chip" type="button" data-ip="浙江">浙江</button>
+              <button class="hot-ip-chip" type="button" data-ip="广东">广东</button>
+              <button class="hot-ip-chip" type="button" data-ip="上海">上海</button>
+              <button class="hot-ip-chip" type="button" data-ip="北京">北京</button>
+              <button class="hot-ip-chip" type="button" data-ip="江苏">江苏</button>
+              <button class="hot-ip-chip" type="button" data-ip="四川">四川</button>
+            </div>
+          </div>
+
+          <div id="rule-field-user" class="ctrl-group filter-box">
+            <label class="ctrl-label" for="rule-user-filters">发帖人筛选</label>
+            <input id="rule-user-filters" class="input" type="text" placeholder="昵称、用户名、内部数字 ID 或贴吧号" aria-describedby="rule-user-filters-hint">
+            <span id="rule-user-filters-hint" class="hint compact-hint">多项用逗号分隔。昵称和用户名匹配时忽略大小写，纯数字还会精确匹配内部数字 ID 和贴吧号。</span>
+          </div>
+
+          <div id="rule-field-keyword" class="ctrl-group filter-box">
+            <label class="ctrl-label" for="rule-keyword-filters">关键词筛选（可选）</label>
+            <input id="rule-keyword-filters" class="input" type="text" placeholder="标题或回复关键词，逗号分隔">
+            <span class="hint compact-hint">留空则不限正文内容；多项之间满足任意一条即命中</span>
+          </div>
+        </div>
+
+        <div class="alerts-options-bar">
+          <div class="alerts-opt-group">
+            <span class="ctrl-label">监听动态</span>
+            <div class="check-row compact-check-row">
+              <label class="checkline compact-check"><input id="rule-ev-post" type="checkbox" value="post" checked><span>新主题帖</span></label>
+              <label class="checkline compact-check"><input id="rule-ev-reply" type="checkbox" value="reply" checked><span>回帖 / 楼层</span></label>
+              <label class="checkline compact-check"><input id="rule-ev-ip" type="checkbox" value="ip_change"><span>IP 属地变更</span></label>
+            </div>
+          </div>
+
+          <div class="alerts-opt-group alerts-cooldown-group">
+            <label class="ctrl-label" for="rule-cooldown">冷却时间（秒）</label>
+            <input id="rule-cooldown" class="input small" type="number" min="0" max="86400" value="60">
+          </div>
+
+          <div class="alerts-opt-group">
+            <span class="ctrl-label">通知方式</span>
+            <div class="check-row compact-check-row">
+              <label class="checkline compact-check"><input id="rule-ch-inapp" type="checkbox" value="in_app" checked disabled><span>站内提醒</span></label>
+              <label class="checkline compact-check"><input id="rule-ch-email" type="checkbox" value="email" checked><span id="rule-ch-email-label">邮箱提醒（暂未接入，先存邮件预览）</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="alerts-form-foot">
+          <span id="alerts-form-hint" class="hint compact-hint">多类筛选同时填写时需全部满足；同类内多个值满足任一即触发。</span>
+          <div class="alerts-form-btns">
+            <button id="rule-reset-btn" class="btn ghost small" type="button">重置</button>
+            <button id="rule-cancel-edit" class="btn ghost small hidden" type="button">取消编辑</button>
+            <button id="rule-submit-btn" class="btn primary" type="submit">保存规则</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div id="alerts-panes" class="pane-switch" role="group" aria-label="提醒面板">
+      <button type="button" data-pane="inbox" aria-pressed="true">收件箱</button>
+      <button type="button" data-pane="rules" aria-pressed="false">规则与监控对象</button>
+    </div>
+    <!-- 双栏主体：左栏（监控规则 + 监控对象） / 右栏（提醒收件箱） -->
+    <div class="alerts-workspace">
+      <aside class="alerts-sidebar">
+        <!-- 左 1：监控规则列表 -->
+        <div class="surface-card alerts-side-card">
+          <div class="alerts-card-head">
+            <h2>监控规则</h2>
+            <span id="alerts-rules-count" class="badge">0</span>
+          </div>
+          <div id="alerts-rules-list" class="rules-list"></div>
+          <div id="alerts-rules-empty" class="empty small-empty hidden">
+            <div class="empty-emblem small-emblem" aria-hidden="true">
+              <svg class="svg-icon" viewBox="0 0 24 24" focusable="false">
+                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+            </div>
+            <p>还没有监控规则。<br>在上方选择一个快捷预设，5 秒即可开启 IP 或用户发帖提醒。</p>
+          </div>
+        </div>
+
+        <!-- 左 2：当前监控对象紧凑概览 -->
+        <div class="surface-card alerts-side-card">
+          <div class="alerts-card-head">
+            <h2>当前监控对象</h2>
+            <span id="alerts-sources-count" class="badge ghost-badge">0</span>
+          </div>
+          <form id="alerts-quick-source-form" class="quick-source-form" autocomplete="off">
+            <select id="alerts-qsrc-kind" class="input small" aria-label="快捷添加监控类型">
+              <option value="user">盯人</option>
+              <option value="forum">盯吧</option>
+              <option value="thread">盯帖</option>
+            </select>
+            <select id="alerts-qsrc-id-type" class="input small" aria-label="快捷盯人账号类型">
+              <option value="auto">自动识别</option>
+              <option value="username">用户名</option>
+              <option value="uid">内部数字 ID</option>
+              <option value="tieba_uid">贴吧号</option>
+            </select>
+            <input id="alerts-qsrc-key" class="input small" type="text" placeholder="用户名 / 内部数字 ID / 贴吧号" aria-label="输入贴吧账号、吧名或帖子链接">
+            <button id="alerts-qsrc-btn" class="btn accent small" type="submit">添加</button>
+          </form>
+          <div id="alerts-sources-list" class="compact-sources-list"></div>
+          <p id="alerts-sources-empty" class="hint pane-empty-hint hidden">还没有监控对象，可在上方快速添加「盯人」或「盯吧」。</p>
+        </div>
+      </aside>
+
+      <!-- 右栏：提醒收件箱 -->
+      <section class="surface-card alerts-inbox-card" aria-label="提醒收件箱">
+        <div class="inbox-head">
+          <div class="inbox-title-row">
+            <h2>提醒收件箱</h2>
+            <span id="alerts-inbox-badge" class="badge">0 未读</span>
+          </div>
+          <div class="inbox-actions">
+            <button id="alerts-btn-browser-notify" class="btn ghost small" type="button" title="切换浏览器桌面通知">
+              <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span id="alerts-browser-notify-label">桌面通知：关</span>
+            </button>
+            <button id="alerts-btn-read-all" class="btn ghost small" type="button">全部已读</button>
+            <button id="alerts-btn-clear-read" class="btn ghost small" type="button">清空已读</button>
+          </div>
+        </div>
+
+        <div class="inbox-toolbar">
+          <div class="seg-mini" id="alerts-read-seg" role="group" aria-label="已读筛选">
+            <button class="seg-mini-btn active" type="button" data-unread="all" aria-pressed="true">全部</button>
+            <button class="seg-mini-btn" type="button" data-unread="1" aria-pressed="false">仅未读</button>
+          </div>
+          <select id="alerts-filter-kind" class="input small" aria-label="按事件类型筛选提醒">
+            <option value="">全部动态</option>
+            <option value="post">主题帖</option>
+            <option value="reply">回复</option>
+            <option value="ip_change">属地变化</option>
+          </select>
+          <select id="alerts-filter-rule" class="input small inbox-rule-select" aria-label="按规则筛选提醒">
+            <option value="">全部规则</option>
+          </select>
+        </div>
+
+        <form id="alerts-search-form" class="inbox-search" role="search">
+          <input id="alerts-search" type="search" class="input" placeholder="搜索标题、正文、作者、吧名或帖子 ID" maxlength="100" aria-label="搜索提醒">
+          <button class="btn small" type="submit">搜索</button>
+          <button id="alerts-clear-search" class="btn ghost small hidden" type="button">清空</button>
+          <span id="alerts-filter-count" class="muted small" role="status"></span>
+        </form>
+        <div id="alerts-list" class="alerts-list"></div>
+        <div id="alerts-more-wrap" class="load-more hidden">
+          <button id="alerts-load-more" type="button" class="btn ghost small">加载更多提醒</button>
+        </div>
+
+        <div id="alerts-empty" class="empty alerts-empty hidden">
+          <div class="empty-emblem" aria-hidden="true">
+            <svg class="svg-icon empty-svg" viewBox="0 0 24 24" focusable="false">
+              <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </div>
+          <h3>当前筛选下还没有提醒</h3>
+          <p class="muted small">当监控对象出现符合 IP 属地、指定用户或关键词的新动态时，提醒与邮件预览会实时出现在这里。</p>
+          <div class="alerts-empty-actions">
+            <button id="alerts-empty-test" class="btn accent small" type="button">立即模拟一条测试提醒</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============================================================ 弹窗层 -->
+
+<!-- 1. 分标签设置弹窗 -->
+<div id="modal-settings" class="modal z-base hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-panel settings-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="settings-title">系统设置</strong>
+        <span class="muted small">配置保存在本机 SQLite，访问令牌仅存当前浏览器会话</span>
+      </div>
+      <div class="modal-actions">
+        <button id="settings-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+
+    <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="设置分类标签">
+      <button id="settings-tab-tieba" class="stab active" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-tieba" data-stab="tieba">贴吧账号与令牌</button>
+      <button id="settings-tab-llm" class="stab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-llm" data-stab="llm">AI 切瓜</button>
+      <button id="settings-tab-media" class="stab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-media" data-stab="media">识图与封面</button>
+      <button id="settings-tab-monitor" class="stab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-monitor" data-stab="monitor">监控参数</button>
+      <button id="settings-tab-notify" class="stab" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-notify" data-stab="notify">提醒与邮箱</button>
+    </div>
+
+    <div class="settings-body">
+      <!-- Tab 1: 贴吧账号与令牌 -->
+      <section id="settings-panel-tieba" class="settings-sec" data-spanel="tieba" role="tabpanel" aria-labelledby="settings-tab-tieba">
+        <h3>贴吧登录态（可选）</h3>
+        <p class="hint">匿名也能抓大多数帖子与查档。遇到「登录后查看全部」或抓不全时，填入 BDUSS 或完整 Cookie。</p>
+        <div class="grid2">
+          <label>BDUSS / Cookie
+            <div class="secret-row">
+              <input id="cfg-cookie" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-cookie" class="btn ghost small" type="button" data-clear-secret="tieba">清除</button>
+            </div>
+          </label>
+          <label>请求间隔（秒）
+            <input id="cfg-delay" class="input" type="number" step="0.05" min="0" max="3" value="0.35">
+          </label>
+        </div>
+        <p id="cookie-state" class="hint"></p>
+
+        <div class="settings-divider"></div>
+
+        <h3>本机访问令牌（X-Guatan-Token）</h3>
+        <p class="hint">如果服务端开启了 <code>GUATAN_TOKEN</code> 鉴权，可在此输入或清除令牌（仅存 <code>sessionStorage</code>，关闭标签页自动清除）。</p>
+        <div class="secret-row token-row">
+          <input id="cfg-auth-token" class="input" type="password" placeholder="输入访问令牌" aria-label="本机访问令牌">
+          <button id="btn-apply-token" class="btn small" type="button">应用令牌</button>
+          <button id="btn-clear-token" class="btn ghost small" type="button">清除</button>
+        </div>
+        <p id="token-state" class="hint"></p>
+      </section>
+
+      <!-- Tab 2: AI 切瓜 -->
+      <section id="settings-panel-llm" class="settings-sec hidden" data-spanel="llm" role="tabpanel" aria-labelledby="settings-tab-llm">
+        <h3>切瓜模型（可选）</h3>
+        <label class="checkline"><input type="checkbox" id="cfg-llm-enabled" checked>
+          <span>启用文本模型，关闭后使用本地报告模板</span>
+        </label>
+        <p class="hint">不配也能用：默认走本地规则引擎。配了会更像人写。支持 OpenAI 兼容、Anthropic 与本机 CLI。</p>
+        <div class="grid2">
+          <label>快捷预设
+            <select id="cfg-llm-preset" class="input">
+              <option value="">— 手动填写 —</option>
+            </select>
+          </label>
+          <label>类型
+            <select id="cfg-llm-type" class="input">
+              <option value="openai">OpenAI 兼容</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="cli" disabled>本机 CLI</option>
+            </select>
+          </label>
+          <label>Base URL
+            <input id="cfg-llm-base" class="input" placeholder="https://api.deepseek.com">
+          </label>
+          <label>模型
+            <input id="cfg-llm-model" class="input" placeholder="deepseek-chat">
+          </label>
+          <label>API Key
+            <div class="secret-row">
+              <input id="cfg-llm-key" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-llm-key" class="btn ghost small" type="button" data-clear-secret="llm">清除</button>
+            </div>
+          </label>
+          <label>CLI 命令（type=cli 时用）
+            <input id="cfg-llm-cmd" class="input" placeholder="claude -p">
+          </label>
+        </div>
+        <p id="cli-config-hint" class="hint hidden"></p>
+        <div class="row-actions">
+          <button id="btn-test-llm" class="btn ghost small" type="button">测试已保存的模型</button>
+          <span id="llm-test" class="muted small"></span>
+        </div>
+      </section>
+
+      <!-- Tab 3: 识图与封面 -->
+      <section id="settings-panel-media" class="settings-sec hidden" data-spanel="media" role="tabpanel" aria-labelledby="settings-tab-media">
+        <h3>多模态识图（可选）</h3>
+        <p class="hint">支持 OpenAI 兼容服务、Anthropic 和本机 CLI。关闭多模态模型后，点击「识图」会尝试使用本机 macOS Vision OCR。</p>
+        <div class="grid2">
+          <label>类型
+            <select id="cfg-vision-type" class="input">
+              <option value="openai">OpenAI 兼容</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="cli" disabled>本机 CLI</option>
+            </select>
+          </label>
+          <label>模型
+            <input id="cfg-vision-model" class="input" placeholder="gpt-4o-mini / claude-cli">
+          </label>
+          <label>Base URL
+            <input id="cfg-vision-base" class="input" placeholder="https://api.openai.com/v1">
+          </label>
+          <label>API Key
+            <div class="secret-row">
+              <input id="cfg-vision-key" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-vision-key" class="btn ghost small" type="button" data-clear-secret="vision">清除</button>
+            </div>
+          </label>
+          <label>CLI 命令（type=cli）
+            <input id="cfg-vision-cmd" class="input" placeholder="claude -p">
+          </label>
+        </div>
+        <p id="vision-cli-config-hint" class="hint hidden"></p>
+        <label class="checkline"><input type="checkbox" id="cfg-vision-enabled">
+          <span>启用多模态识图模型</span></label>
+
+        <div class="settings-divider"></div>
+
+        <h3>封面生图（可选）</h3>
+        <p class="hint">OpenAI 兼容的 <code>/images/generations</code>。不填就用本地 SVG 封面。</p>
+        <div class="grid2">
+          <label>Base URL
+            <input id="cfg-img-base" class="input" placeholder="https://api.openai.com/v1">
+          </label>
+          <label>模型
+            <input id="cfg-img-model" class="input" placeholder="gpt-image-1">
+          </label>
+          <label>API Key
+            <div class="secret-row">
+              <input id="cfg-img-key" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-img-key" class="btn ghost small" type="button" data-clear-secret="image">清除</button>
+            </div>
+          </label>
+          <label>尺寸
+            <input id="cfg-img-size" class="input" placeholder="1024x1024">
+          </label>
+        </div>
+        <label class="checkline"><input type="checkbox" id="cfg-img-enabled">
+          <span>启用生图封面</span></label>
+      </section>
+
+      <!-- Tab 4: 监控参数 -->
+      <section id="settings-panel-monitor" class="settings-sec hidden" data-spanel="monitor" role="tabpanel" aria-labelledby="settings-tab-monitor">
+        <h3>瓜田雷达监控参数</h3>
+        <div class="grid2">
+          <label>首次全量最多抓多少页
+            <input id="cfg-max-pages" class="input" type="number" min="5" max="200" value="40">
+          </label>
+          <label>瓜点关键词（逗号分隔）
+            <input id="cfg-keywords" class="input" placeholder="留空并保存可关闭关键词事件">
+          </label>
+        </div>
+      </section>
+
+      <!-- Tab 5: 提醒与邮箱 -->
+      <section id="settings-panel-notify" class="settings-sec hidden" data-spanel="notify" role="tabpanel" aria-labelledby="settings-tab-notify">
+        <h3>桌面与站内提醒</h3>
+        <label class="checkline">
+          <input id="cfg-notify-browser" type="checkbox">
+          <span>开启浏览器桌面通知（需授予通知权限并保持工具箱页面打开，浏览器休眠时可能延迟）</span>
+        </label>
+
+        <div class="settings-divider"></div>
+
+        <h3>邮件提醒通道（SMTP）</h3>
+        <label class="checkline">
+          <input id="cfg-email-enabled" type="checkbox">
+          <span>启用 SMTP 真实邮件发送（默认关闭；填好参数后勾选即用）</span>
+        </label>
+        <p id="cfg-email-status" class="hint">邮箱暂未接入时，所有命中仍会写入站内提醒并生成邮件预览；日后配置好 SMTP 并勾选启用即可自动发信。</p>
+
+        <div class="grid2">
+          <label>SMTP 服务器
+            <input id="cfg-email-host" class="input" type="text" placeholder="例如：smtp.qq.com">
+          </label>
+          <label>SMTP 端口
+            <input id="cfg-email-port" class="input" type="number" min="1" max="65535" value="465">
+          </label>
+          <label>加密方式
+            <select id="cfg-email-security" class="input">
+              <option value="ssl">SSL / TLS（常用 465）</option>
+              <option value="starttls">STARTTLS（常用 587）</option>
+              <option value="none">不加密（仅调试）</option>
+            </select>
+          </label>
+          <label>发件账号
+            <input id="cfg-email-user" class="input" type="text" placeholder="例如：yourname@qq.com">
+          </label>
+          <label>SMTP 授权码 / 密码
+            <div class="secret-row">
+              <input id="cfg-email-pass" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-email-pass" class="btn ghost small" type="button" data-clear-secret="email">清除</button>
+            </div>
+          </label>
+          <label>发件人邮箱
+            <input id="cfg-email-from" class="input" type="text" placeholder="留空默认与发件账号一致">
+          </label>
+          <label class="span-2">收件邮箱（多个用逗号分隔）
+            <input id="cfg-email-to" class="input" type="text" placeholder="例如：alerts@example.com, team@example.com">
+          </label>
+          <label class="span-2">邮件主题前缀
+            <input id="cfg-email-prefix" class="input" type="text" value="[贴吧监控]" placeholder="[贴吧监控]">
+          </label>
+        </div>
+
+        <div class="row-actions">
+          <button id="btn-test-email" class="btn ghost small" type="button">预览测试邮件</button>
+          <span id="email-test-result" class="muted small"></span>
+        </div>
+      </section>
+    </div>
+
+    <div class="settings-foot">
+      <span id="settings-save-status" class="muted small" role="status">密钥和授权码留空可保留现有值</span>
+      <button id="settings-discard" class="btn ghost hidden" type="button">放弃更改</button>
+      <button id="btn-save-config" class="btn primary" type="button">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. 热榜弹窗 -->
+<div id="modal-hot" class="modal z-base hidden" role="dialog" aria-modal="true" aria-labelledby="hot-modal-title">
+  <div class="modal-panel hot-panel">
+    <div class="modal-head">
+      <div class="modal-title"><strong id="hot-modal-title">贴吧热榜</strong>
+        <span id="hot-updated" class="muted small"></span></div>
+      <div class="modal-actions">
+        <button id="hot-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div id="hot-list" class="hot-list"></div>
+  </div>
+</div>
+
+<!-- 3. 扒吧弹窗 -->
+<div id="modal-forum" class="modal z-base hidden" role="dialog" aria-modal="true" aria-labelledby="forum-modal-title">
+  <div class="modal-panel forum-panel">
+    <div class="modal-head">
+      <div class="modal-title"><strong id="forum-modal-title">批量扒吧</strong>
+        <span class="muted small">拉吧列表 → 按回复数挑帖 → 抓详情 → 自动聚类</span></div>
+      <div class="modal-actions"><button id="forum-close" class="btn small" type="button">关闭</button></div>
+    </div>
+    <div class="forum-body">
+      <div class="grid2">
+        <label>吧名<input id="forum-kw" class="input" placeholder="比如 nba"></label>
+        <label>翻几页（30 帖/页）<input id="forum-pages" class="input" type="number" value="2" min="1" max="10"></label>
+        <label>标题关键词（可选）<input id="forum-keyword" class="input" placeholder="比如 吃瓜"></label>
+        <label>最少回复数<input id="forum-min" class="input" type="number" value="20" min="0"></label>
+        <label>最多抓几贴<input id="forum-limit" class="input" type="number" value="3" min="1" max="10"></label>
+      </div>
+      <button id="forum-start" class="btn primary wide" type="button">开始扒</button>
+      <div id="forum-log" class="job-logs forum-log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 4. 瓜事件弹窗 -->
+<div id="modal-story" class="modal z-story hidden" role="dialog" aria-modal="true" aria-labelledby="story-title">
+  <div class="modal-panel story-panel">
+    <div class="modal-head">
+      <div class="modal-title"><strong id="story-title">事件</strong>
+        <span id="story-sub" class="muted small"></span></div>
+      <div class="modal-actions">
+        <button id="story-summarize" class="btn primary small" type="button">生成合并报告</button>
+        <button id="story-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="story-body">
+      <div id="story-job-box" class="job-box story-job-box hidden">
+        <div class="job-title"><span class="spinner"></span><span id="story-job-status">合并多贴中…</span></div>
+        <div id="story-job-logs" class="job-logs"></div>
+      </div>
+      <div id="story-threads" class="story-threads"></div>
+      <div id="story-timeline" class="story-timeline"></div>
+      <div class="panel-sub">
+        <h3>事件报告</h3>
+        <div id="story-report-list" class="report-list"></div>
+        <p id="story-report-empty" class="hint">还没有事件报告，点右上角「生成合并报告」。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. 今日星语弹窗 -->
+<div id="modal-zodiac" class="modal z-zodiac hidden" role="dialog" aria-modal="true" aria-labelledby="zodiac-title">
+  <div class="modal-panel zodiac-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="zodiac-title">今日星语</strong>
+        <span id="zodiac-sub" class="muted small"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="zodiac-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="zodiac-body">
+      <div id="zodiac-detail" class="zodiac-detail"></div>
+      <h3 class="zodiac-pick-title">切换星座</h3>
+      <div id="zodiac-grid" class="zodiac-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. 图片灯箱弹窗 -->
+<div id="modal-media" class="modal z-media hidden" role="dialog" aria-modal="true" aria-labelledby="media-title">
+  <div class="modal-panel media-panel">
+    <div class="modal-head">
+      <div class="modal-title"><strong id="media-title">图片</strong>
+        <span id="media-sub" class="muted small"></span></div>
+      <div class="modal-actions">
+        <button id="media-prev" class="btn small" type="button" aria-label="上一张图片">上一张</button>
+        <form id="media-jump" class="media-jump">
+          <input id="media-number" class="input small" type="number" min="1" step="1" required aria-label="图片序号">
+          <span id="media-total" class="muted small"></span>
+          <button class="btn small" type="submit">跳转</button>
+        </form>
+        <button id="media-next" class="btn small" type="button" aria-label="下一张图片">下一张</button>
+        <button id="media-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="media-body">
+      <div class="media-preview">
+        <img id="media-img" alt="帖子图片">
+        <p id="media-unavailable" class="muted small hidden" role="status"></p>
+      </div>
+      <div id="media-analysis" class="media-analysis"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6B. 提醒邮件预览弹窗 -->
+<div id="modal-alert-email" class="modal z-email hidden" role="dialog" aria-modal="true" aria-labelledby="alert-email-title">
+  <div class="modal-panel email-preview-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="alert-email-title">提醒邮件预览</strong>
+        <span id="alert-email-sub" class="muted small"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="alert-email-copy" class="btn primary small" type="button">一键复制邮件内容</button>
+        <button id="alert-email-config" class="btn ghost small" type="button">去配置邮箱（预留）</button>
+        <button id="alert-email-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="email-preview-body">
+      <div id="alert-email-banner" class="email-status-banner"></div>
+      <div class="email-meta-grid">
+        <div class="email-meta-row">
+          <span class="email-meta-k">主题 Subject</span>
+          <span id="alert-email-subject" class="email-meta-v"></span>
+        </div>
+        <div class="email-meta-row">
+          <span class="email-meta-k">收件人 To</span>
+          <span id="alert-email-to" class="email-meta-v"></span>
+        </div>
+        <div class="email-meta-row">
+          <span class="email-meta-k">发件人 From</span>
+          <span id="alert-email-from" class="email-meta-v"></span>
+        </div>
+        <div class="email-meta-row">
+          <span class="email-meta-k">生成时间</span>
+          <span id="alert-email-time" class="email-meta-v"></span>
+        </div>
+      </div>
+      <div class="email-content-box">
+        <div class="email-content-label">邮件正文预览</div>
+        <pre id="alert-email-body" class="email-body-pre"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 6C. 旧版主页截图快捷弹窗（仿 tieba.live 极简质感） -->
+<div id="modal-legacy-card" class="modal z-legacy hidden" role="dialog" aria-modal="true" aria-labelledby="legacy-modal-title">
+  <div class="modal-panel legacy-card-panel">
+    <div class="legacy-modal-head">
+      <div class="legacy-modal-title-wrap">
+        <span class="legacy-modal-icon" aria-hidden="true">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" focusable="false">
+            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+            <circle cx="9.5" cy="10.5" r="2"></circle>
+            <path d="M14.5 9.5h3.5M14.5 13h3.5"></path>
+          </svg>
+        </span>
+        <strong id="legacy-modal-title">旧版主页截图</strong>
+      </div>
+      <button id="legacy-modal-close-x" class="icon-close-btn" type="button" aria-label="关闭">
+        <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M18 6L6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="legacy-modal-body">
+      <div class="legacy-upload-row">
+        <input id="legacy-avatar-file" class="hidden" type="file" accept="image/*" aria-label="上传自定义头像">
+        <button id="legacy-avatar-btn" class="btn ghost small legacy-upload-btn" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span>自定义上传头像</span>
+        </button>
+        <button id="legacy-avatar-reset" class="chip-btn hidden" type="button">恢复原头像</button>
+      </div>
+
+      <div class="legacy-ctrl-row">
+        <span class="legacy-ctrl-label">皇冠：</span>
+        <div class="seg-mini legacy-seg" id="legacy-crown-seg" role="group" aria-label="皇冠样式">
+          <button class="seg-mini-btn active" type="button" data-crown="auto" aria-pressed="true">恢复原样</button>
+          <button class="seg-mini-btn" type="button" data-crown="none" aria-pressed="false">隐藏皇冠</button>
+          <button class="seg-mini-btn" type="button" data-crown="classic" aria-pressed="false">经典基础</button>
+          <button class="seg-mini-btn" type="button" data-crown="year5" aria-pressed="false">年费5级</button>
+        </div>
+      </div>
+
+      <div class="legacy-ctrl-row">
+        <span class="legacy-ctrl-label">签名：</span>
+        <div class="legacy-sig-shell">
+          <input id="legacy-sig-input" class="legacy-sig-input" type="text" placeholder="输入自定义签名（留空保留原签名）…" aria-label="输入自定义签名">
+          <button id="legacy-sig-apply" class="legacy-sig-apply" type="button">应用</button>
+        </div>
+      </div>
+
+      <div class="legacy-canvas-frame">
+        <canvas id="legacy-modal-canvas" width="1500" height="1272" aria-label="旧版主页截图预览"></canvas>
+      </div>
+
+      <div class="legacy-status-strip">
+        <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"></path>
+        </svg>
+        <span id="legacy-status-text">已生成，可保存下载</span>
+        <button id="legacy-loc-toggle" class="link-btn muted-link legacy-loc-btn" type="button">切换位置文案</button>
+      </div>
+    </div>
+
+    <div class="legacy-modal-foot">
+      <div class="legacy-foot-left">
+        <button id="legacy-copy-btn" class="btn" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>复制图片</span>
+        </button>
+        <button id="legacy-save-btn" class="btn primary" type="button">
+          <svg class="svg-icon svg-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>保存为图片</span>
+        </button>
+      </div>
+      <div class="legacy-foot-right">
+        <button id="legacy-go-workshop" class="link-btn muted-link" type="button">工坊精修 ↗</button>
+        <button id="legacy-close-btn" class="btn ghost" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 7. 报告与公示页弹窗 -->
+<div id="modal-report" class="modal z-report hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+  <div class="modal-panel report-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="report-title">报告预览</strong>
+        <span id="report-sub" class="muted small"></span>
+      </div>
+      <div class="modal-actions">
+        <a id="report-open" class="btn ghost small" target="_blank" rel="noreferrer" href="#">新窗口打开</a>
+        <a id="report-download" class="btn ghost small" download href="#">下载 .md</a>
+        <button id="report-close" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <iframe id="report-frame" class="report-frame" title="报告预览"
+            sandbox="allow-scripts allow-downloads allow-modals allow-popups"></iframe>
+  </div>
+</div>
+
+<!-- 8. 访问令牌弹窗 -->
+<div id="modal-token" class="modal z-token hidden" role="dialog" aria-modal="true" aria-labelledby="token-modal-title">
+  <div class="modal-panel compact-modal-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="token-modal-title">需要访问令牌</strong>
+        <span id="token-modal-sub" class="muted small">服务端启用了 GUATAN_TOKEN 鉴权</span>
+      </div>
+      <div class="modal-actions">
+        <button id="token-modal-close" class="btn small" type="button">取消</button>
+      </div>
+    </div>
+    <form id="token-modal-form" class="compact-modal-body" autocomplete="off">
+      <label class="ctrl-label" for="token-modal-input">请输入 X-Guatan-Token（仅存当前浏览器会话）</label>
+      <input id="token-modal-input" class="input" type="password" placeholder="粘贴访问令牌" required>
+      <div class="compact-modal-actions">
+        <button id="token-modal-clear" class="btn ghost small" type="button">清除已存令牌</button>
+        <button class="btn primary small" type="submit">保存并继续</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 9. 确认弹窗 -->
+<div id="modal-confirm" class="modal z-confirm hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal-panel compact-modal-panel">
+    <div class="modal-head">
+      <div class="modal-title">
+        <strong id="confirm-title">请确认</strong>
+      </div>
+    </div>
+    <div class="compact-modal-body">
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="compact-modal-actions">
+        <button id="confirm-cancel" class="btn ghost small" type="button">取消</button>
+        <button id="confirm-ok" class="btn primary small" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
