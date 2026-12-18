@@ -1,17 +1,35 @@
 [Unit]
-Description=Guatan Radar - Tieba gossip monitor
+Description=贴吧工具箱与瓜田雷达
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/guatan
+User=guatan
+Group=guatan
+WorkingDirectory=/opt/guatan/current
+UMask=0077
 Environment=PYTHONUNBUFFERED=1
 Environment=TZ=Asia/Shanghai
-ExecStart=/usr/bin/python3 /opt/guatan/app.py --host 0.0.0.0 --port 8788
+# 将持久化环境变量写入应用根目录的 data/guatan.env（建议 chmod 600，部署升级保留原内容）
+#   GUATAN_TOKEN=replace-with-strong-random-token
+#   GUATAN_ALLOWED_HOSTS=gua.example.com
+#   GUATAN_ALLOW_CLI_CONFIG=1          # 如需允许 Web 修改本地 CLI 命令（默认禁止）
+#   GUATAN_ALLOW_PRIVATE_SMTP=1        # 如需允许连接内网/回环 SMTP（默认禁止）
+EnvironmentFile=-/opt/guatan/data/guatan.env
+# 默认仅监听本机回环 127.0.0.1:8788，建议通过 Nginx / Caddy 反向代理（HTTPS + 鉴权）对外提供服务。
+# 从已进入的版本目录加载程序，切换 current 时在途请求仍读取原版本的资源。
+ExecStart=/usr/bin/python3 -B server.py --host 127.0.0.1 --port 8788 --db "/opt/guatan/data/guatan.db" --results-dir "/opt/guatan/data/results"
 Restart=on-failure
 RestartSec=3
-User=root
+
+# systemd 沙箱与资源加固
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths="/opt/guatan/data"
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target
