@@ -293,7 +293,8 @@ def _http_json(url: str, payload: dict, headers: Dict[str, str],
 
 
 def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
-         timeout: float = 240.0, *, disable_thinking: bool = False) -> Tuple[str, dict]:
+         timeout: float = 240.0, *, disable_thinking: bool = False,
+         temperature: Optional[float] = None) -> Tuple[str, dict]:
     kind = str((cfg or {}).get("type") or "").strip().lower()
     model = (cfg or {}).get("model") or ""
     started = time.monotonic()
@@ -353,12 +354,13 @@ def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
             "x-api-key": api_key,
             "anthropic-version": "2023-06-01",
         }
+        temp = max(0.0, min(1.0, float(temperature))) if temperature is not None else _resolve_temperature(cfg, 0.8)
         payload = {
             "model": model or PRESETS["anthropic"]["model"],
             "max_tokens": max_tokens,
             "system": system,
             "messages": [{"role": "user", "content": user}],
-            "temperature": _resolve_temperature(cfg, 0.8),
+            "temperature": temp,
         }
         data = _http_json(url, payload, headers, timeout, secrets=[api_key])
         parts = data.get("content")
@@ -386,11 +388,12 @@ def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
         headers = {"content-type": "application/json"}
         if api_key:
             headers["authorization"] = "Bearer %s" % api_key
+        temp = max(0.0, min(1.5, float(temperature))) if temperature is not None else _resolve_temperature(cfg, 0.8)
         payload = {
             "model": model or PRESETS["openai"]["model"],
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
-            "temperature": _resolve_temperature(cfg, 0.8),
+            "temperature": temp,
             "max_tokens": max_tokens,
         }
         if supports_ark_thinking(url, payload["model"]) and (disable_thinking or max_tokens <= 800):
