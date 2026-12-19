@@ -6,7 +6,7 @@ import {
 import { openSettings } from './settings.js';
 
 const MODES = { off: '已暂停', draft: '仅草稿', auto: '自动发送中' };
-const TONES = { sharp: '冷笑拆穿', dry: '阴阳捧杀', cutting: '降维看乐子' };
+const TONES = { dry: '会接梗捧场', cutting: '松弛看乐子', sharp: '体面点破' };
 const SOURCE_BADGES = { inbox: '回复我的', browse: '自主刷吧', radar: '雷达草稿 · 仅复制' };
 const STATUS = {
   pending: '等待生成', writing: '正在生成', ready: '待确认', skipped: '已跳过',
@@ -34,7 +34,7 @@ let refreshTimer = null;
 let saved = null;
 let current = null;
 let memoryData = null;
-let tone = 'sharp';
+let tone = 'dry';
 let listFilter = 'all';
 let memoryTab = 'threads';
 let clearToken = false;

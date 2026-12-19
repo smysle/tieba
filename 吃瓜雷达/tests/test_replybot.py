@@ -148,7 +148,7 @@ class ToneTest(unittest.TestCase):
             first, review = chat.call_args_list
             self.assertEqual(json.loads(first.args[2]), {"标题": ctx["title"], "父楼": ctx["parent"],
                              "前文": ctx["quote"], "目标来评": "凭什么要交作业？"})
-            self.assertIn("不留情面", first.args[1])
+            self.assertIn("松弛看乐子", first.args[1])
             self.assertEqual(json.loads(review.args[2])["短评"], result["reply"])
 
     def test_malformed_or_unanchored_model_output_is_blocked(self):
@@ -699,9 +699,9 @@ class BrainMemoryBrowseTest(unittest.TestCase):
         self.assertEqual(vision.PRESETS["deepseek"]["base_url"], "https://api.deepseek.com")
 
         # 本地引擎也支持三条全出
-        local_res = self.bot.preview({"content": "你行你上", "engine": "local", "tone": "sharp", "multi": True})
+        local_res = self.bot.preview({"content": "你行你上", "engine": "local", "tone": "dry", "multi": True})
         self.assertEqual(len(local_res["choices"]), 3)
-        self.assertEqual([c["tone"] for c in local_res["choices"]], ["sharp", "dry", "cutting"])
+        self.assertEqual([c["tone"] for c in local_res["choices"]], ["dry", "cutting", "sharp"])
         self.assertEqual(local_res["reply"], local_res["choices"][0]["reply"])
 
         # 未单独配置 vision 时，若主文本模型为 deepseek-flash 可自动复用识图
