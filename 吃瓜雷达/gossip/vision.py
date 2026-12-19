@@ -18,12 +18,27 @@ import urllib.error
 import urllib.request
 from typing import List, Optional, Tuple
 
-from . import llm, util
+from . import llm, media, util
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 MAX_API_BYTES = 8 * 1024 * 1024
 MAX_VISION_IMAGE_BYTES = 12 * 1024 * 1024
+
+PRESETS = {
+    "volcengine": {"type": "openai", "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+                   "model": "deepseek-v4-1-flash-261214"},
+    "deepseek": {"type": "openai", "base_url": "https://api.deepseek.com", "model": "deepseek-flash"},
+    "openai": {"type": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
+    "qwen": {"type": "openai",
+             "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-vl-plus"},
+    "zhipu": {"type": "openai", "base_url": "https://open.bigmodel.cn/api/paas/v4", "model": "glm-4v-flash"},
+    "siliconflow": {"type": "openai", "base_url": "https://api.siliconflow.cn/v1",
+                    "model": "Qwen/Qwen2.5-VL-72B-Instruct"},
+    "anthropic": {"type": "anthropic", "base_url": "https://api.anthropic.com",
+                  "model": "claude-3-5-sonnet-latest"},
+    "cli": {"type": "cli", "base_url": "", "model": "claude-cli"},
+}
 
 _HELPER_LOCK = threading.Lock()
 _CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -300,6 +315,8 @@ def _call_openai(cfg: dict, image_b64: str, mime: str, context: str) -> dict:
             ],
         }],
     }
+    if llm.supports_ark_thinking(url, payload["model"]):
+        payload["thinking"] = {"type": "disabled"}
     headers = {"content-type": "application/json"}
     api_key = util.sanitize_header(cfg.get("api_key") or "")
     if api_key:
@@ -585,3 +602,95 @@ def analyze_media(store, row: dict, cfg: dict, context: str = "") -> dict:
     out["analyzed_at"] = analyzed_at
     out["error"] = ""
     return out
+
+
+def summarize_for_prompt(analysis, label: str = "") -> str:
+    """将已验证的识图结果整理成适合喂给锐评模型的简短线索。"""
+    if not is_valid_analysis(analysis):
+        return ""
+    parts: List[str] = []
+    desc = str(analysis.get("description") or "").strip()
+    ocr = str(analysis.get("ocr_text") or "").strip()
+    if desc:
+        parts.append("画面：" + desc[:160])
+    if ocr:
+        compact_ocr = re.sub(r"\s+", " ", ocr)
+        parts.append("文字：" + compact_ocr[:300])
+    if not parts:
+        return ""
+    body = "；".join(parts)
+    return ("%s %s" % (label, body)).strip() if label else body
+
+
+def effective_for_bot(db) -> Optional[dict]:
+    """解析 Bot 识图配置：优先独立识图配置；未显式配置识图时，支持复用多模态文本模型（如 deepseek-flash）。"""
+    raw = db.get_config("vision") if db else None
+    cfg = config_of(db)
+    if configured(cfg):
+        return cfg
+    if isinstance(raw, dict) and raw.get("enabled") is False:
+        return None
+    lcfg = llm.resolve(db)
+    if lcfg.get("type") == "openai":
+        model = str(lcfg.get("model") or "").strip().lower()
+        base = str(lcfg.get("base_url") or "").strip().lower()
+        if any(tok in model for tok in (
+            "deepseek-flash", "deepseek-v4-1-flash", "doubao-seed-2", "-vl", "_vl", "gpt-4o", "vision",
+        )) or (model == "deepseek-chat" and "deepseek.com" in base):
+            out = dict(lcfg)
+            out["enabled"] = True
+            return out
+    return None
+
+
+def analyze_bytes(raw: bytes, mime: str = "", context: str = "",
+                  cfg: Optional[dict] = None) -> dict:
+    """直接对内存中的图片字节调用多模态识图（用于试写传图与刷吧看图）。"""
+    if not isinstance(raw, (bytes, bytearray)) or not raw:
+        raise VisionError("图片内容为空")
+    if len(raw) > MAX_VISION_IMAGE_BYTES:
+        raise VisionError("图片体积超过上限（最大 12 MB）")
+    effective_mime = util.detect_image_mime(bytes(raw[:16]))
+    if not effective_mime:
+        raise VisionError("仅支持 JPEG / PNG / WebP / GIF 图片")
+    if not cfg or not configured(cfg):
+        raise VisionError("请先在系统设置「识图与封面」启用多模态识图（如 DeepSeek deepseek-flash）")
+    kind = str(cfg.get("type") or "openai").strip().lower()
+    if kind == "cli":
+        ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(effective_mime, ".jpg")
+        with tempfile.TemporaryDirectory(prefix="guatan_bot_img_") as tmpdir:
+            img_path = os.path.join(tmpdir, "image" + ext)
+            with open(img_path, "wb") as fh:
+                fh.write(raw)
+            return _call_cli(cfg, img_path, context)
+    b64 = base64.b64encode(raw).decode("ascii")
+    if kind == "anthropic":
+        return _call_anthropic(cfg, b64, effective_mime, context)
+    return _call_openai(cfg, b64, effective_mime, context)
+
+
+def analyze_remote_url(url: str, context: str = "", cfg: Optional[dict] = None, *,
+                       allowed_hosts: Optional[Tuple[str, ...]] = None) -> dict:
+    """仅从允许的贴吧图床域名安全下载图片并调用多模态识图。"""
+    if not cfg or not configured(cfg):
+        raise VisionError("未启用多模态识图")
+    headers = {
+        "User-Agent": media.UA,
+        "Referer": "https://tieba.baidu.com/",
+        "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    }
+    req = urllib.request.Request(url, headers=headers)
+    try:
+        status, resp_headers, raw = util.safe_urlopen(
+            req,
+            timeout=20,
+            max_bytes=MAX_VISION_IMAGE_BYTES,
+            allowed_hosts=allowed_hosts or media.ALLOWED_HOSTS,
+            allow_private=False,
+        )
+    except (util.UrlSafetyError,) + util.HTTP_EXCEPTIONS + (ValueError,) as exc:
+        raise VisionError("拉取帖子图片失败：%s" % util.scrub_secrets(str(exc))) from exc
+    if status != 200 or not raw:
+        raise VisionError("拉取帖子图片失败（HTTP %d）" % status)
+    ctype = (resp_headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+    return analyze_bytes(raw, mime=ctype, context=context, cfg=cfg)

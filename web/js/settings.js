@@ -8,6 +8,7 @@ import {
 
 const SECRET_FIELDS = {
   llm: { input: '#cfg-llm-key', btn: '#btn-clear-llm-key', emptyHint: '留空 = 不修改' },
+  embedding: { input: '#cfg-embed-key', btn: '#btn-clear-embed-key', emptyHint: '留空 = 不修改' },
   tieba: { input: '#cfg-cookie', btn: '#btn-clear-cookie', emptyHint: '留空 = 匿名抓取' },
   vision: { input: '#cfg-vision-key', btn: '#btn-clear-vision-key', emptyHint: '留空 = 走本地 OCR' },
   image: { input: '#cfg-img-key', btn: '#btn-clear-img-key', emptyHint: '留空 = 不生图' },
@@ -23,7 +24,7 @@ const state = {
   savedConfig: null,
   initial: null,
   activeTab: 'tieba',
-  clearSecrets: { llm: false, tieba: false, vision: false, image: false, email: false },
+  clearSecrets: { llm: false, embedding: false, tieba: false, vision: false, image: false, email: false },
   onSaved: null,
   isOpen: false,
   loading: false,
@@ -105,6 +106,15 @@ function readSettings() {
       command: $('#cfg-llm-cmd').value.trim(),
       api_key: readSecret('llm')
     },
+    embedding: {
+      enabled: $('#cfg-embed-enabled').checked,
+      type: $('#cfg-embed-type').value,
+      base_url: $('#cfg-embed-base').value.trim(),
+      model: $('#cfg-embed-model').value.trim(),
+      api_key: readSecret('embedding'),
+      rerank_url: $('#cfg-embed-rerank-url').value.trim(),
+      rerank_model: $('#cfg-embed-rerank-model').value.trim()
+    },
     tieba: {
       delay: readNumber('#cfg-delay', 0.35),
       cookie: readSecret('tieba')
@@ -175,6 +185,28 @@ function modelTestHint(cfg) {
   return cfg?.effective ? `测试目标 · ${modelTarget(cfg.effective)}` : '';
 }
 
+function embedTestHint(cfg) {
+  return cfg?.enabled && cfg?.configured ? `当前已启用 · ${cfg.model || cfg.type}` : '';
+}
+
+function syncEmbedControls() {
+  const kind = $('#cfg-embed-type')?.value || 'volcengine';
+  const isLocal = kind === 'local';
+  const presets = state.config?.embedding?.presets || {};
+  const preset = presets[kind];
+  const baseEl = $('#cfg-embed-base');
+  const keyEl = $('#cfg-embed-key');
+  const clearBtn = $('#btn-clear-embed-key');
+  const modelEl = $('#cfg-embed-model');
+  if (baseEl) {
+    baseEl.disabled = isLocal;
+    baseEl.placeholder = isLocal ? '本地 fastembed 无需地址' : (preset?.base_url || '');
+  }
+  if (keyEl) { keyEl.disabled = isLocal; }
+  if (clearBtn && isLocal) { clearBtn.disabled = true; }
+  if (modelEl && preset?.model) { modelEl.placeholder = preset.model; }
+}
+
 function renderSettingsState(changes = pendingChanges()) {
   const dirty = Object.keys(changes).length > 0;
   const testing = state.tests.size > 0;
@@ -187,14 +219,16 @@ function renderSettingsState(changes = pendingChanges()) {
   $('#settings-close').disabled = state.saving;
   $('#modal-settings .settings-body').inert = state.saving;
 
-  for (const [section, selector] of [['llm', '#btn-test-llm'], ['notify', '#btn-test-email']]) {
+  for (const [section, selector] of [['llm', '#btn-test-llm'], ['embedding', '#btn-test-embed'], ['notify', '#btn-test-email']]) {
     const button = $(selector);
     const disabledModel = section === 'llm' && state.config.llm?.enabled === false;
-    button.disabled = disabledModel || state.conflict || state.saving || !state.savedConfig?.[section]
+    const disabledEmbed = section === 'embedding' && !state.config.embedding?.enabled;
+    button.disabled = disabledModel || disabledEmbed || state.conflict || state.saving || !state.savedConfig?.[section]
       || state.tests.has(section) || !!changes[section];
     button.title = state.conflict ? CONFIG_CONFLICT
       : changes[section] ? '请先保存本页更改，再测试已保存的设置' : '';
     if (disabledModel && !button.title) { button.title = modelTestHint(state.config.llm); }
+    if (disabledEmbed && !button.title) { button.title = '记忆嵌入未启用，勾选启用并保存后可测试'; }
   }
   $('#btn-test-email').textContent = $('#cfg-email-enabled').checked ? '发送测试邮件' : '预览测试邮件';
 
@@ -214,13 +248,17 @@ function settingsChanged(input) {
   const changes = pendingChanges();
   const section = input.closest('[data-spanel]')?.dataset.spanel;
   if (!state.conflict && (section === 'llm' || section === 'notify')) {
-    const test = state.tests.get(section);
-    if (test && changes[section]) { test.stale = true; }
-    if (!test || test.stale) {
-      const label = $(section === 'llm' ? '#llm-test' : '#email-test-result');
-      const hint = section === 'llm' ? modelTestHint(state.config.llm) : '';
-      label.textContent = changes[section] ? '请先保存更改，再进行测试' : hint;
-      label.className = 'muted small';
+    const sectionsToCheck = section === 'llm' ? ['llm', 'embedding'] : ['notify'];
+    for (const key of sectionsToCheck) {
+      const test = state.tests.get(key);
+      if (test && changes[key]) { test.stale = true; }
+      if (!test || test.stale) {
+        const label = $(key === 'llm' ? '#llm-test' : key === 'embedding' ? '#embed-test' : '#email-test-result');
+        const hint = key === 'llm' ? modelTestHint(state.config.llm)
+          : key === 'embedding' ? embedTestHint(state.config.embedding) : '';
+        label.textContent = changes[key] ? '请先保存更改，再进行测试' : hint;
+        label.className = 'muted small';
+      }
     }
   }
   renderSettingsState(changes);
@@ -240,7 +278,7 @@ function allowSettingsClose() {
 
 function markConfigConflict() {
   state.conflict = true;
-  for (const label of [$('#llm-test'), $('#email-test-result')]) {
+  for (const label of [$('#llm-test'), $('#embed-test'), $('#email-test-result')]) {
     if (label.textContent) {
       label.textContent = CONFIG_CONFLICT;
       label.className = 'small err-text';
@@ -273,8 +311,9 @@ async function verifyTargets(sections, signal) {
 
 function syncProviderControls(changedKey = '') {
   const allowed = state.config.cli_config_allowed === true;
-  const presets = state.config.llm?.presets || {};
   for (const key of ['llm', 'vision']) {
+    const presets = (key === 'vision' ? state.config.vision?.presets : state.config.llm?.presets)
+      || state.config.llm?.presets || {};
     const type = $('#cfg-' + key + '-type');
     const previous = presets[type.dataset.previousType];
     const next = presets[type.value];
@@ -323,10 +362,13 @@ function prepareChanges() {
       }
     }
   }
-  for (const section of ['llm', 'vision', 'image']) {
-    if (payload[section]?.base_url?.includes('?')) {
-      setSettingsTab(section === 'llm' ? 'llm' : 'media');
-      $('#cfg-' + (section === 'image' ? 'img' : section) + '-base').focus();
+  for (const section of ['llm', 'embedding', 'vision', 'image']) {
+    if (payload[section]?.base_url?.includes('?') || payload[section]?.rerank_url?.includes('?')) {
+      setSettingsTab((section === 'llm' || section === 'embedding') ? 'llm' : 'media');
+      const id = section === 'image' ? '#cfg-img-base'
+        : section === 'embedding' ? (payload.embedding.rerank_url?.includes('?') ? '#cfg-embed-rerank-url' : '#cfg-embed-base')
+        : '#cfg-' + section + '-base';
+      $(id).focus();
       throw new Error('Base URL 请移除查询参数，密钥请填在 API Key 中');
     }
   }
@@ -380,6 +422,7 @@ function populateForm(cfg) {
   state.config = { ...cfg };
   state.conflict = false;
   const llmCfg = state.config.llm || {};
+  const embCfg = state.config.embedding || {};
   const imgCfg = state.config.image || {};
   const tiebaCfg = state.config.tieba || {};
   const monCfg = state.config.monitor || {};
@@ -388,14 +431,15 @@ function populateForm(cfg) {
   const emailCfg = notifyCfg.email || {};
   const cliAllowed = state.config.cli_config_allowed === true;
 
-  state.clearSecrets = { llm: false, tieba: false, vision: false, image: false, email: false };
+  state.clearSecrets = { llm: false, embedding: false, tieba: false, vision: false, image: false, email: false };
 
   const preset = $('#cfg-llm-preset');
   if (preset) {
     preset.innerHTML = '<option value="">— 手动填写 —</option>' +
       Object.keys(llmCfg.presets || {}).sort().map((name) => {
         const disabled = !cliAllowed && llmCfg.presets[name].type === 'cli';
-        return `<option value="${esc(name)}"${disabled ? ' disabled' : ''}>${esc(name)}</option>`;
+        const label = name === 'volcengine' ? 'volcengine (火山方舟 DeepSeek V4.1 Flash)' : name;
+        return `<option value="${esc(name)}"${disabled ? ' disabled' : ''}>${esc(label)}</option>`;
       }).join('');
   }
 
@@ -409,6 +453,27 @@ function populateForm(cfg) {
   $('#llm-test').className = 'muted small';
   updateClearButton('llm', !!llmCfg.key_hint, llmCfg.key_hint || '');
 
+  const ePreset = $('#cfg-embed-preset');
+  if (ePreset) {
+    ePreset.innerHTML = '<option value="">— 手动填写 —</option>' +
+      Object.keys(embCfg.presets || {}).sort().map((name) => {
+        const label = name === 'volcengine' ? 'volcengine (火山方舟 doubao-embedding-vision-251215)'
+          : name === 'local' ? 'local (本机 fastembed bge-small-zh)' : name;
+        return `<option value="${esc(name)}">${esc(label)}</option>`;
+      }).join('');
+  }
+  $('#cfg-embed-enabled').checked = !!embCfg.enabled;
+  $('#cfg-embed-type').value = embCfg.type || 'volcengine';
+  $('#cfg-embed-base').value = embCfg.base_url || '';
+  $('#cfg-embed-model').value = embCfg.model || '';
+  $('#cfg-embed-key').value = '';
+  $('#cfg-embed-rerank-url').value = embCfg.rerank_url || '';
+  $('#cfg-embed-rerank-model').value = embCfg.rerank_model || '';
+  $('#embed-test').textContent = embedTestHint(embCfg);
+  $('#embed-test').className = 'muted small';
+  updateClearButton('embedding', !!embCfg.key_hint, embCfg.key_hint || '');
+  syncEmbedControls();
+
   $('#cfg-cookie').value = '';
   const savedDelay = Number(tiebaCfg.delay);
   $('#cfg-delay').value = Number.isFinite(savedDelay) ? savedDelay : 0.35;
@@ -420,6 +485,16 @@ function populateForm(cfg) {
   $('#cfg-max-pages').value = Number.isFinite(Number(monCfg.max_pages)) ? monCfg.max_pages : 40;
   $('#cfg-keywords').value = Array.isArray(monCfg.keywords) ? monCfg.keywords.join(', ') : '';
 
+  const vPreset = $('#cfg-vision-preset');
+  if (vPreset) {
+    vPreset.innerHTML = '<option value="">— 手动填写 —</option>' +
+      Object.keys(vCfg.presets || {}).sort().map((name) => {
+        const disabled = !cliAllowed && vCfg.presets[name].type === 'cli';
+        const label = name === 'volcengine' ? 'volcengine (火山方舟 DeepSeek V4.1 Flash)'
+          : name === 'deepseek' ? 'deepseek (deepseek-flash 识图)' : name;
+        return `<option value="${esc(name)}"${disabled ? ' disabled' : ''}>${esc(label)}</option>`;
+      }).join('');
+  }
   $('#cfg-vision-type').value = vCfg.type || 'openai';
   $('#cfg-vision-base').value = vCfg.base_url || '';
   $('#cfg-vision-model').value = vCfg.model || '';
@@ -593,10 +668,12 @@ function showEmailResult(result, label) {
 async function testSettings(section) {
   if (!state.isOpen || state.conflict || state.saving || state.tests.has(section)
     || (section === 'llm' && state.config.llm?.enabled === false)
+    || (section === 'embedding' && !state.config.embedding?.enabled)
     || !state.savedConfig?.[section] || pendingChanges()[section]) { return; }
 
   const isEmail = section === 'notify';
-  const label = $(isEmail ? '#email-test-result' : '#llm-test');
+  const isEmbed = section === 'embedding';
+  const label = $(isEmail ? '#email-test-result' : isEmbed ? '#embed-test' : '#llm-test');
   const test = { ctrl: makeAbortController(), stale: false };
   const current = () => state.tests.get(section) === test && !state.conflict
     && !test.stale && !pendingChanges()[section];
@@ -631,6 +708,15 @@ async function testSettings(section) {
       label.scrollIntoView?.({ block: 'nearest' });
       const data = await api('/api/notify/test-email', { method: 'POST', body, signal });
       if (current()) { showEmailResult(data.result || data, label); }
+    } else if (isEmbed) {
+      label.textContent = '正在测试已保存的记忆嵌入模型…';
+      const data = await api('/api/config/test-embedding', { method: 'POST', body, signal });
+      if (!current()) { return; }
+      const result = data.result || {};
+      label.textContent = result.ok
+        ? `连接成功：${result.model || ''}（${result.dim} 维，${result.ms} ms）`
+        : `连接失败：${result.error || '测试失败'}`;
+      label.className = `small ${result.ok ? 'ok-text' : 'err-text'}`;
     } else {
       const target = modelTarget(cfg.effective || cfg);
       label.textContent = `正在测试已保存的模型 · ${target}`;
@@ -776,6 +862,25 @@ export function initSettings({ onSaved } = {}) {
     syncProviderControls();
   });
 
+  $('#cfg-vision-preset')?.addEventListener('change', function onVisionPreset() {
+    const name = this.value;
+    const cfg = (state.config && state.config.vision) || {};
+    const preset = (cfg.presets || {})[name];
+    if (!preset) { return; }
+    if (preset.type === 'cli' && state.config.cli_config_allowed !== true) {
+      this.value = '';
+      toast('服务端限制了 CLI 预设', true);
+      return;
+    }
+    $('#cfg-vision-type').value = preset.type || 'openai';
+    $('#cfg-vision-base').value = preset.base_url || '';
+    $('#cfg-vision-model').value = preset.model || '';
+    if (preset.type !== 'cli') {
+      $('#cfg-vision-enabled').checked = true;
+    }
+    syncProviderControls();
+  });
+
   // 清除密钥按钮与输入联动
   Object.keys(SECRET_FIELDS).forEach((slot) => {
     const spec = SECRET_FIELDS[slot];
@@ -840,7 +945,21 @@ export function initSettings({ onSaved } = {}) {
     withBusy(event.currentTarget, () => updateToken(''));
   });
 
+  $('#cfg-embed-type')?.addEventListener('change', syncEmbedControls);
+  $('#cfg-embed-preset')?.addEventListener('change', function onEmbedPreset() {
+    const name = this.value;
+    const cfg = (state.config && state.config.embedding) || {};
+    const preset = (cfg.presets || {})[name];
+    if (!preset) { return; }
+    $('#cfg-embed-type').value = preset.type || 'volcengine';
+    $('#cfg-embed-base').value = preset.base_url || '';
+    $('#cfg-embed-model').value = preset.model || '';
+    $('#cfg-embed-enabled').checked = true;
+    syncEmbedControls();
+  });
+
   $('#btn-test-llm').addEventListener('click', () => testSettings('llm'));
+  $('#btn-test-embed').addEventListener('click', () => testSettings('embedding'));
   $('#btn-test-email').addEventListener('click', () => testSettings('notify'));
   $('#cfg-email-enabled')?.addEventListener('change', updateEmailStatusText);
   $('#cfg-email-host')?.addEventListener('input', updateEmailStatusText);

@@ -1,5 +1,6 @@
 """锐评 Bot 的离线回归。所有贴吧和文本模型请求都使用本地替身。"""
 
+import base64
 import http.client
 import io
 import json
@@ -16,7 +17,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import app
-from gossip import claw, llm, repartee, replybot, util
+from gossip import claw, embed, llm, repartee, replybot, tieba_account, util, vision
 
 
 def message(pid=701, tid=901, content="大家都这么做，凭什么说我错？", **extra):
@@ -604,3 +605,725 @@ class ReplyBotTest(unittest.TestCase):
         self.assertEqual(self.client.send.call_args.args[0]["post_id"], 701)
         call(path + "send", dict(body, confirm=True), 409)
         self.client.send.assert_called_once()
+
+
+class BrainMemoryBrowseTest(unittest.TestCase):
+    PNG_1X1 = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = str(Path(temp.name) / "brain.db")
+        for patch in (
+            mock.patch.dict(os.environ, {"TB_TOKEN": ""}),
+            mock.patch.object(llm, "from_env", return_value=None),
+            mock.patch.object(http.client, "HTTPSConnection", side_effect=AssertionError("意外联网")),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.client = mock.Mock()
+        self.client.send.return_value = 9101
+        self.client.send_thread_comment.return_value = 9102
+        self.client.agree.return_value = True
+        self.client.inbox.return_value = {"reply_list": [], "has_more": False}
+        self.app = app.App(self.path, enable_monitor=False, auth_token="")
+        self.addCleanup(self.app.shutdown)
+        self.app.enable_monitor = True
+        self.bot = self.app.replybot
+        self.bot.client_factory = lambda token: self.client
+
+    def test_claw_browse_endpoints_and_image_extraction(self):
+        client = claw.ClawClient("offline-account")
+        with mock.patch.object(http.client, "HTTPSConnection") as conn_cls:
+            conn = conn_cls.return_value
+
+            def respond(payload):
+                stream = io.BytesIO(json.dumps(payload).encode())
+                stream.status = 200
+                stream.getheader = lambda _: None
+                conn.getresponse.return_value = stream
+
+            respond({
+                "no": 0,
+                "data": {
+                    "user_list": [{"id": 42, "name_show": "显卡懂哥"}],
+                    "thread_list": [{
+                        "id": 3001, "title": "这卡卖得贵一定强", "author_id": 42,
+                        "reply_num": 18,
+                        "abstract": [
+                            {"type": 0, "text": "越贵越强，不服别买"},
+                            {"type": 3, "origin_src": "https://imgsa.baidu.com/demo1.jpg"},
+                        ],
+                    }],
+                },
+            })
+            threads = client.forum_threads(pn=1, sort_type=3)
+            self.assertEqual(conn.request.call_args.args, ("GET", "/c/f/frs/page_claw?pn=1&sort_type=3"))
+            self.assertEqual(len(threads), 1)
+            self.assertEqual(threads[0]["author"], "显卡懂哥")
+            self.assertEqual(threads[0]["images"], ["https://imgsa.baidu.com/demo1.jpg"])
+
+            respond({
+                "no": 0,
+                "data": {
+                    "thread": {"title": "这卡卖得贵一定强"},
+                    "user_list": [{"id": 42, "name_show": "显卡懂哥"}, {"id": 43, "name_show": "路人乙"}],
+                    "post_list": [
+                        {"id": 5001, "floor": 1, "author_id": 42, "content": [
+                            {"type": 0, "text": "价格摆在这儿"},
+                            {"type": 3, "cdn_src": "https://imgsa.baidu.com/op.png"},
+                        ]},
+                        {"id": 5002, "floor": 2, "author_id": 43, "content": "你行你上啊"},
+                    ],
+                },
+            })
+            detail = client.thread_posts(3001, pn=1, order=0)
+            self.assertEqual(conn.request.call_args.args, ("GET", "/c/f/pb/page_claw?kz=3001&pn=1&r=0"))
+            self.assertEqual(detail["op_author"], "显卡懂哥")
+            self.assertEqual(detail["op_images"], ["https://imgsa.baidu.com/op.png"])
+            self.assertEqual(detail["posts"][0]["post_id"], 5002)
+
+            respond({"errno": 0, "data": {"thread_id": 3001, "post_id": 5099}})
+            self.assertEqual(client.send_thread_comment(3001, "改价签算研发升级？"), 5099)
+            self.assertEqual(json.loads(conn.request.call_args.kwargs["body"]),
+                             {"thread_id": 3001, "content": "改价签算研发升级？"})
+
+            respond({"errno": 0, "data": {}})
+            self.assertTrue(client.agree(3001, post_id=5002, obj_type=1))
+            self.assertEqual(conn.request.call_args.args, ("POST", "/c/c/claw/opAgree"))
+
+    def test_three_style_preview_and_image_data_url_with_deepseek_vision(self):
+        self.assertEqual(vision.PRESETS["deepseek"]["model"], "deepseek-flash")
+        self.assertEqual(vision.PRESETS["deepseek"]["base_url"], "https://api.deepseek.com")
+
+        # 本地引擎也支持三条全出
+        local_res = self.bot.preview({"content": "你行你上", "engine": "local", "tone": "sharp", "multi": True})
+        self.assertEqual(len(local_res["choices"]), 3)
+        self.assertEqual([c["tone"] for c in local_res["choices"]], ["sharp", "dry", "cutting"])
+        self.assertEqual(local_res["reply"], local_res["choices"][0]["reply"])
+
+        # 未单独配置 vision 时，若主文本模型为 deepseek-flash 可自动复用识图
+        self.app.db.set_config("llm", {"type": "openai", "base_url": "https://api.deepseek.com",
+                                       "model": "deepseek-flash", "api_key": "sk-test"})
+        self.assertEqual(vision.effective_for_bot(self.app.db)["model"], "deepseek-flash")
+        self.app.db.set_config("vision", {"enabled": False, "type": "openai"})
+        self.assertIsNone(vision.effective_for_bot(self.app.db))
+
+        # 显式启用 DeepSeek 识图 + 带截图纯图试写
+        self.app.db.set_config("vision", {"enabled": True, "type": "openai",
+                                          "base_url": "https://api.deepseek.com",
+                                          "model": "deepseek-flash", "api_key": "sk-vis"})
+        data_url = "data:image/png;base64," + base64.b64encode(self.PNG_1X1).decode("ascii")
+        vision_out = {
+            "type": "chat", "description": "聊天截图显示对方标价五千块卖二手显卡",
+            "ocr_text": "二手4060卖五千，懂的来", "entities": [], "amounts": ["5000"],
+            "timestamps": [], "confidence": 0.92,
+            "ocr_source": "model", "request_status": "ok", "parse_status": "ok",
+        }
+        multi_out = {
+            "anchor": "二手4060卖五千",
+            "sharp": "二手卖得比全新还贵，你是把折旧费算成溢价了？",
+            "dry": "这价格确实懂行，建议顺手把发票也当古董单独拍卖。",
+            "cutting": "挂五千找懂的来，合着你是在闲鱼搞智商筛选考试呢。",
+        }
+        with mock.patch.object(vision, "analyze_bytes", return_value=vision_out) as mock_vis, \
+                mock.patch.object(llm, "chat", return_value=(json.dumps(multi_out), {})) as mock_chat:
+            res = self.bot.preview({
+                "content": "", "engine": "model", "tone": "cutting", "multi": True,
+                "image_data_url": data_url,
+            })
+        mock_vis.assert_called_once()
+        self.assertIn("二手4060卖五千", res["image_summary"])
+        self.assertEqual(len(res["choices"]), 3)
+        self.assertEqual(res["reply"], multi_out["cutting"])
+        sent_payload = json.loads(mock_chat.call_args.args[2])
+        self.assertTrue(sent_payload["图片内容"])
+
+    def test_radar_context_carries_op_nearby_floors_and_analyzed_media(self):
+        db = self.app.db
+        db.upsert_thread({"tid": 8801, "title": "避雷贴"})
+        db.upsert_floors(8801, [
+            dict(floor=1, pid=1001, user="楼主", content="这是主楼说明"),
+            dict(floor=2, pid=1002, user="二楼", content="附议"),
+            dict(floor=3, pid=1003, user="懂哥", content="你行你上"),
+        ])
+        db.add_media([dict(tid=8801, floor=1, sub_id=0, pid=1001, pic_id="p1",
+                           url="https://imgsa.baidu.com/p1.jpg", origin_url="")])
+        mrow = db._one("SELECT id FROM media WHERE tid=8801")
+        db.update_media(mrow["id"], status="done", analysis={
+            "ocr_text": "订单已退款", "description": "退款截图",
+            "ocr_source": "model", "request_status": "ok", "parse_status": "ok",
+        })
+        ctx = db.reply_context(8801, 3, 0)
+        self.assertEqual(ctx["op_content"], "这是主楼说明")
+        self.assertTrue(any("二楼：附议" in line for line in ctx["thread_context"]))
+        self.assertTrue(any("订单已退款" in img for img in ctx["images"]))
+
+    def test_memory_persists_across_replies_and_is_account_isolated(self):
+        self.app.db.set_config("llm", {"type": "openai", "base_url": "http://127.0.0.1:9999/v1",
+                                       "model": "deepseek-chat"})
+        self.bot.configure(dict(mode="draft", tone="sharp", engine="model", revision=0, token="acc-one"))
+        self.client.inbox.return_value = {"reply_list": [message(701, tid=990, user_name="老熟人")], "has_more": False}
+        self.bot.sync()
+        first = self.bot.view()["items"][0]
+        with mock.patch.object(llm, "chat", return_value=(json.dumps({
+            "anchor": "大家", "reply": "人一多，判断题就改成投票了？",
+        }), {})):
+            self.bot.write(first["id"], first["revision"], manual=True)
+        first = self.bot.view()["items"][0]
+        self.bot.send(first["id"], first["revision"], text=first["draft"])
+
+        mem = self.bot.memory_view()
+        self.assertEqual(mem["counts"]["threads"], 1)
+        self.assertEqual(mem["counts"]["users"], 1)
+        self.assertEqual(mem["counts"]["episodes"], 1)
+        self.assertEqual(mem["users"][0]["display_name"], "老熟人")
+
+        # 同一账号再来一条，模型会收到帖子记忆、对方印象与近期已发回复
+        self.client.inbox.return_value = {"reply_list": [
+            message(702, tid=990, user_name="老熟人", content="你就是嫉妒我"),
+        ], "has_more": False}
+        self.bot.sync()
+        second = self.bot.view()["items"][0]
+        with mock.patch.object(llm, "chat", return_value=(json.dumps({
+            "anchor": "嫉妒", "reply": "证据还没翻开，倒是先把我的心理活动编圆了。",
+        }), {})) as mock_chat:
+            self.bot.write(second["id"], second["revision"], manual=True)
+        sent_payload = json.loads(mock_chat.call_args.args[2])
+        self.assertIn("判断题就改成投票了", sent_payload["帖子记忆"])
+        self.assertIn("交手1次", sent_payload["对方印象"])
+        self.assertIn("人一多，判断题就改成投票了？", sent_payload["近期已发回复"])
+
+        # 切换账号后记忆完全隔离
+        self.bot.configure(dict(mode="draft", tone="sharp", engine="model",
+                                revision=self.bot.settings()["revision"], token="acc-two"))
+        self.assertEqual(self.bot.memory_view()["counts"]["episodes"], 0)
+
+    def test_autonomous_claw_browse_with_vision_cache_like_and_thread_comment(self):
+        self.app.db.set_config("llm", {"type": "openai", "base_url": "https://api.deepseek.com",
+                                       "model": "deepseek-chat", "api_key": "sk-ds"})
+        self.app.db.set_config("vision", {"enabled": True, "type": "openai",
+                                          "base_url": "https://api.deepseek.com",
+                                          "model": "deepseek-flash", "api_key": "sk-ds"})
+        self.bot.configure(dict(
+            mode="off", tone="sharp", engine="model", revision=0, token="claw-browser",
+            browse_mode="draft", browse_source="claw", browse_sort="hot",
+            browse_interval=15, browse_like=True, persona_note="偏爱硬件区，讨厌云玩家",
+        ))
+        self.client.forum_threads.return_value = [
+            {"tid": 6001, "title": "二手卡加价卖", "abstract": "懂的都懂", "author": "倒爷",
+             "reply_num": 12, "is_self": False, "images": [], "source": "claw"},
+            {"tid": 6002, "title": "今日搞笑合集", "abstract": "纯乐子", "author": "乐子人",
+             "reply_num": 8, "is_self": False, "images": [], "source": "claw"},
+            {"tid": 6003, "title": "水经验签到", "abstract": "冒泡", "author": "水怪",
+             "reply_num": 1, "is_self": False, "images": [], "source": "claw"},
+        ]
+        self.client.thread_posts.side_effect = [
+            {
+                "tid": 6001, "title": "二手卡加价卖", "op_content": "买来用了两年原价出很合理",
+                "op_author": "倒爷", "op_images": ["https://imgsa.baidu.com/card.jpg?tbpicau=1"],
+                "op_is_self": False, "posts": [],
+            },
+            {
+                "tid": 6002, "title": "今日搞笑合集", "op_content": "今天路边看到猫打架",
+                "op_author": "乐子人", "op_images": [], "op_is_self": False, "posts": [],
+            },
+        ]
+        vision_res = {
+            "type": "photo", "description": "满是灰尘的旧显卡", "ocr_text": "99新仅拆封",
+            "entities": [], "amounts": [], "timestamps": [], "confidence": 0.9,
+            "ocr_source": "model", "request_status": "ok", "parse_status": "ok",
+        }
+        llm_answers = iter([
+            json.dumps({"picks": [
+                {"tid": 6001, "reason": "二手两年还敢标99新"},
+                {"tid": 6002, "reason": "看着挺乐"},
+            ]}),
+            json.dumps({
+                "action": "reply", "target_kind": "thread", "post_id": 0,
+                "reason": "用了两年还自称原价合理且图里满是灰",
+                "anchor": "用了两年原价出",
+                "sharp": "用了两年还原价出，你是把灰尘按克算成升值配件了？",
+                "dry": "确实实在，建议顺便收一笔两年免费代测折旧费。",
+                "cutting": "图里那层灰都够种多肉了，还好意思写仅拆封。",
+            }),
+            json.dumps({"action": "like", "post_id": 0, "reason": "纯乐子点个赞"}),
+        ])
+        with mock.patch.object(vision, "analyze_remote_url", return_value=vision_res) as mock_vis, \
+                mock.patch.object(llm, "chat", side_effect=lambda *a, **kw: (next(llm_answers), {})) as mock_chat:
+            summary = self.bot.browse_once(manual=True)
+
+        self.assertEqual(summary["scanned"], 3)
+        self.assertEqual(summary["drafted"], 1)
+        self.assertEqual(summary["liked"], 1)
+        mock_vis.assert_called_once()
+        self.client.agree.assert_called_once_with(6002, post_id=0, obj_type=3)
+        self.assertIn("偏爱硬件区", mock_chat.call_args_list[0].args[1])
+
+        # 识图已缓存（忽略易变 tbpicau 参数）
+        self.assertIsNotNone(self.bot.memory.get_cached_image("https://imgsa.baidu.com/card.jpg?tbpicau=999"))
+
+        # 生成的草稿带三条路数且可发送主帖评论
+        item = self.bot.view()["items"][0]
+        self.assertEqual(item["source"], "browse")
+        self.assertEqual(item["target_kind"], "thread")
+        self.assertEqual(item["post_id"], "0")
+        self.assertEqual(len(item["candidates"]), 3)
+        self.assertFalse(item["automatic"])
+        self.bot.send(item["id"], item["revision"], text=item["candidates"][1]["reply"])
+        self.client.send_thread_comment.assert_called_once_with(6001, item["candidates"][1]["reply"])
+        self.client.check_nested.assert_not_called()
+
+        # 第二次立即逛吧时，已看过的帖子不会重复评估
+        summary2 = self.bot.browse_once(manual=True)
+        self.assertEqual(summary2["scanned"], 0)
+
+    def test_radar_only_browse_works_without_token_and_blocks_claw_send(self):
+        self.app.db.upsert_thread({"tid": 7701, "title": "普通贴吧帖子", "author": "普通人"})
+        self.app.db.upsert_floors(7701, [
+            dict(floor=1, pid=7001, user="普通人", content="销量第一，质量肯定最好啊。"),
+        ])
+        # 无需 TB_TOKEN 就能开启仅雷达刷帖草稿，但不能开 auto
+        with self.assertRaises(ValueError):
+            self.bot.configure(dict(mode="off", tone="sharp", engine="local", revision=0, token="",
+                                    browse_mode="auto", browse_source="radar", confirm_auto=True))
+        self.bot.configure(dict(mode="off", tone="sharp", engine="local", revision=0, token="",
+                                browse_mode="draft", browse_source="radar"))
+        summary = self.bot.browse_once(manual=True)
+        self.assertEqual(summary["drafted"], 1)
+        row = self.bot.view()["items"][0]
+        self.assertEqual(row["source"], "radar")
+        self.assertEqual(len(row["candidates"]), 3)
+        with self.assertRaises(replybot.Conflict):
+            self.bot.send(row["id"], row["revision"], text=row["draft"])
+        self.client.send.assert_not_called()
+        self.client.send_thread_comment.assert_not_called()
+
+    def test_http_endpoints_for_browse_memory_and_vision_presets(self):
+        self.app.db.upsert_thread({"tid": 7702, "title": "本地测试帖", "author": "甲"})
+        self.app.db.upsert_floors(7702, [dict(floor=1, pid=7002, user="甲", content="你行你上")])
+        server = app.GuatanServer(("127.0.0.1", 0), app.Handler, app=self.app)
+        self.addCleanup(server.server_close)
+        worker = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+
+        def call(path, body=None, status=200):
+            conn = http.client.HTTPConnection(*server.server_address, timeout=4)
+            try:
+                conn.request("GET" if body is None else "POST", path,
+                             body=None if body is None else json.dumps(body),
+                             headers={"Content-Type": "application/json"})
+                resp = conn.getresponse()
+                data = json.loads(resp.read())
+                self.assertEqual(resp.status, status, data)
+                return data
+            finally:
+                conn.close()
+
+        cfg_resp = call("/api/config")
+        self.assertEqual(cfg_resp["config"]["vision"]["presets"]["deepseek"]["model"], "deepseek-flash")
+
+        call("/api/bot/configure", dict(
+            mode="off", tone="sharp", engine="local", revision=0, token="",
+            browse_mode="draft", browse_source="radar",
+        ))
+        browsed = call("/api/bot/browse", {})
+        self.assertEqual(browsed["summary"]["drafted"], 1)
+        mem = call("/api/bot/memory")
+        self.assertEqual(mem["counts"]["threads"], 1)
+        cleared = call("/api/bot/memory/delete", {"kind": "thread", "key": "7702"})
+        self.assertEqual(cleared["memory"]["counts"]["threads"], 0)
+        cleared_all = call("/api/bot/memory/clear", {"scope": "browse"})
+        self.assertEqual(cleared_all["memory"]["counts"]["browse"], 0)
+
+    def test_review_hardening_edge_cases(self):
+        # 1. 伪造 MIME 的非图片字节必须被拦截
+        vcfg = {"enabled": True, "type": "openai", "base_url": "https://api.deepseek.com",
+                "model": "deepseek-flash", "api_key": "sk-test"}
+        with self.assertRaises(vision.VisionError):
+            vision.analyze_bytes(b"not a real png image", mime="image/png", cfg=vcfg)
+
+        # 2. target_kind="post" 但 post_id=0 绝不静默回退成评论主帖
+        bundle = {"title": "测试", "op_content": "主楼原话", "op_author": "楼主", "posts": []}
+        bad_pick = json.dumps({
+            "action": "reply", "target_kind": "post", "post_id": 0,
+            "anchor": "主楼原话", "sharp": "测试短评一句话。",
+        })
+        with mock.patch.object(llm, "chat", return_value=(bad_pick, {})):
+            dec = repartee.pick_browse_reply(bundle, {"type": "cli"})
+        self.assertEqual(dec["action"], "skip")
+
+        # 3. 含文字且带图时，anchor 允许命中图片文字
+        img_reply = json.dumps({"anchor": "原价五千", "reply": "二手用了两年还挂原价五千，真当传家宝？"})
+        with mock.patch.object(llm, "chat", return_value=(img_reply, {})):
+            ans = repartee.write(
+                {"content": "看看这图怎么说", "images": ["[图1] 文字：二手原价五千"]},
+                "sharp", {"type": "cli"},
+            )
+        self.assertIn("五千", ans)
+
+        # 4. 后台刷吧筛帖失败时更新 last_browse 与 browse_note，避免每 30 秒死循环轰炸
+        self.app.db.set_config("llm", {"type": "openai", "base_url": "http://127.0.0.1:9999/v1",
+                                       "model": "deepseek-chat"})
+        self.bot.configure(dict(mode="off", tone="sharp", engine="model", revision=0,
+                                token="claw-t", browse_mode="draft", browse_source="claw"))
+        self.client.forum_threads.return_value = [
+            {"tid": 9100, "title": "测试", "abstract": "摘要", "author": "甲",
+             "reply_num": 3, "is_self": False, "images": [], "source": "claw"},
+        ]
+        with mock.patch.object(llm, "chat", side_effect=llm.LlmError("timeout")):
+            res = self.bot.browse_once(manual=False)
+        self.assertIn("筛帖失败", res["note"])
+        self.assertGreater(self.bot.view()["last_browse"], 0)
+
+        # 5. 试写支持透传 thread_context 与 memory_tid 召回记忆
+        self.bot.memory.record_reply(
+            self.bot._settings()["account"], tid=9100, post_id=1, title="老帖",
+            author="熟人", target_text="原话", my_reply="之前回过一句。",
+        )
+        with mock.patch.object(llm, "chat", return_value=(
+            json.dumps({"anchor": "大家", "reply": "怎么又拿人数当论据了？"}), {},
+        )) as mock_chat:
+            self.bot.preview({
+                "content": "大家都这么说", "engine": "model", "tone": "sharp",
+                "thread_context": ["2楼 路人：前排围观"], "author": "熟人", "memory_tid": "9100",
+            })
+        payload = json.loads(mock_chat.call_args.args[2])
+        self.assertEqual(payload["楼层上下文"], ["2楼 路人：前排围观"])
+        self.assertIn("之前回过一句", payload["帖子记忆"])
+        self.assertIn("交手1次", payload["对方印象"])
+
+    def test_volcengine_ark_thinking_guard_embedding_fts5_distillation_and_export(self):
+        # 1. 火山方舟 presets 与短回复自动禁用 thinking（防止 DeepSeek V4.1 Flash 把 max_tokens 全耗在思考里）
+        self.assertEqual(llm.PRESETS["volcengine"]["model"], "deepseek-v4-1-flash-261214")
+        self.assertEqual(embed.PRESETS["volcengine"]["model"], "doubao-embedding-vision-251215")
+        ark_cfg = {"type": "openai", "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+                   "model": "deepseek-v4-1-flash-261214", "api_key": "sk-ark"}
+        captured = {}
+
+        def fake_http(url, payload, headers, timeout, secrets=()):
+            captured["url"] = url
+            captured["payload"] = payload
+            return {"choices": [{"message": {"content": "瓜田就绪"}}]}
+
+        with mock.patch.object(llm, "_http_json", side_effect=fake_http):
+            text, _ = llm.chat(ark_cfg, "系统", "测试", max_tokens=128)
+        self.assertEqual(text, "瓜田就绪")
+        self.assertEqual(captured["payload"].get("thinking"), {"type": "disabled"})
+
+        # 2. 火山方舟多模态嵌入 (/embeddings/multimodal) 与向量打包/余弦相似度
+        emb_cfg = {
+            "enabled": True, "type": "volcengine",
+            "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+            "model": "doubao-embedding-vision-251215", "api_key": "sk-ark",
+        }
+        v_card = [1.0] * 16 + [0.0] * 16
+        v_food = [0.0] * 16 + [1.0] * 16
+
+        def fake_embed_http(url, payload, headers, timeout, secrets=()):
+            self.assertTrue(url.endswith("/embeddings/multimodal"))
+            self.assertIsInstance(payload["input"], list)
+            txt = payload["input"][0]["text"]
+            vec = v_card if ("4060" in txt or "显卡" in txt) else v_food
+            return {"data": {"embedding": vec}}
+
+        with mock.patch.object(llm, "_http_json", side_effect=fake_embed_http):
+            vec = embed.embed_text("二手4060显卡", emb_cfg)
+            self.assertEqual(len(vec), 32)
+            blob = embed.pack_vector(vec)
+            self.assertAlmostEqual(embed.cosine(vec, embed.unpack_vector(blob)), 1.0, places=5)
+
+            # 3. 写入认知蒸馏（人物画像覆盖、热梗沉淀、向量落库）
+            self.bot.memory.record_reply(
+                "acc-hybrid", tid=5001, post_id=10, title="二手4060卖五千",
+                op_content="两年老卡原价出", author="倒爷甲", target_text="懂的来",
+                my_reply="灰尘按克算升值配件？", tone="sharp",
+                memo={
+                    "user_trait": "爱高价出二手显卡",
+                    "thread_fact": "二手4060用两年标五千被吧友群嘲",
+                    "meme": "传家宝定价=二手标得比全新还贵",
+                },
+                embed_cfg=emb_cfg,
+            )
+            # 冲突覆盖：同一吧友的新画像覆盖旧画像
+            self.bot.memory.record_reply(
+                "acc-hybrid", tid=5001, post_id=11, title="二手4060卖五千",
+                author="倒爷甲", target_text="已降价到两千", my_reply="早这么标不就完了。",
+                memo={"user_trait": "嘴硬但会被喷到降价", "thread_fact": "帖子反转，楼主被群嘲后降价到两千"},
+                embed_cfg=emb_cfg,
+            )
+            snap = self.bot.memory.snapshot("acc-hybrid")
+            self.assertEqual(snap["counts"]["memes"], 1)
+            self.assertEqual(snap["users"][0]["persona"], "嘴硬但会被喷到降价")
+            self.assertIn("降价到两千", snap["threads"][0]["summary"])
+            self.assertTrue(snap["threads"][0]["vectorized"])
+
+            # 4. FTS5 + 语义向量跨帖混合联想召回（排除当前新帖 tid=5099，命中旧瓜与热梗）
+            related = self.bot.memory.recall_related(
+                "acc-hybrid", "这人又拿二手显卡搞传家宝定价", exclude_tid=5099, limit=3, embed_cfg=emb_cfg,
+            )
+            self.assertTrue(any("二手4060卖五千" in item for item in related))
+            self.assertTrue(any("传家宝定价" in item for item in related))
+
+        # 5. Markdown 导出 & HTTP 配置/嵌入测试/导出接口端到端验证
+        md = self.bot.memory.export_markdown("acc-hybrid")
+        self.assertIn("# 锐评 Bot 记忆档案", md)
+        self.assertIn("传家宝定价", md)
+        self.assertIn("嘴硬但会被喷到降价", md)
+
+        server = app.GuatanServer(("127.0.0.1", 0), app.Handler, app=self.app)
+        self.addCleanup(server.server_close)
+        worker = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(server.shutdown)
+
+        def call_raw(method, path, body=None, status=200):
+            conn = http.client.HTTPConnection(*server.server_address, timeout=4)
+            try:
+                conn.request(method, path,
+                             body=None if body is None else json.dumps(body),
+                             headers={"Content-Type": "application/json"})
+                resp = conn.getresponse()
+                raw = resp.read()
+                self.assertEqual(resp.status, status, raw)
+                return raw, resp.getheader("Content-Type") or ""
+            finally:
+                conn.close()
+
+        cfg_raw, _ = call_raw("GET", "/api/config")
+        cfg_data = json.loads(cfg_raw)["config"]
+        self.assertEqual(cfg_data["embedding"]["presets"]["volcengine"]["model"], "doubao-embedding-vision-251215")
+        saved_raw, _ = call_raw("POST", "/api/config", {
+            "revision": cfg_data["revision"],
+            "embedding": {
+                "enabled": True, "type": "volcengine",
+                "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+                "model": "doubao-embedding-vision-251215", "api_key": "sk-ark-demo",
+            },
+        })
+        saved_rev = json.loads(saved_raw)["config"]["revision"]
+        with mock.patch.object(llm, "_http_json", side_effect=fake_embed_http):
+            test_raw, _ = call_raw("POST", "/api/config/test-embedding", {"revision": saved_rev})
+        test_res = json.loads(test_raw)["result"]
+        self.assertTrue(test_res["ok"])
+        self.assertEqual(test_res["dim"], 32)
+
+        exp_raw, exp_ct = call_raw("GET", "/api/bot/memory/export")
+        self.assertIn("text/markdown", exp_ct)
+        self.assertIn("锐评 Bot 记忆档案", exp_raw.decode("utf-8"))
+
+        # 6. 回归：rerank 跨源不泄露嵌入密钥、非思考模型不发 thinking、pack_vector 强制归一化
+        import array
+        unnorm = array.array("f", [3.0, 4.0] + [0.0] * 14)
+        unpacked = embed.unpack_vector(embed.pack_vector(unnorm))
+        self.assertAlmostEqual(embed.cosine(unpacked, unpacked), 1.0, places=5)
+
+        self.assertFalse(llm.supports_ark_thinking("https://ark.cn-beijing.volces.com/api/v3", "qwen2-5-72b-20240919"))
+        self.assertTrue(llm.supports_ark_thinking("https://ark.cn-beijing.volces.com/api/v3", "deepseek-v4-1-flash-261214"))
+
+        seen_headers = []
+
+        def fake_rerank(url, payload, headers, timeout, secrets=()):
+            seen_headers.append(dict(headers))
+            return {"results": [{"index": 1, "relevance_score": 0.9}]}
+
+        with mock.patch.object(llm, "_http_json", side_effect=fake_rerank):
+            embed.rerank("显卡", ["a", "b"], {
+                "base_url": "https://ark.cn-beijing.volces.com/api/v3", "api_key": "ark-secret",
+                "rerank_url": "https://api.siliconflow.cn/v1", "rerank_model": "bge-reranker",
+            })
+            embed.rerank("显卡", ["a", "b"], {
+                "base_url": "https://api.siliconflow.cn/v1", "api_key": "sf-secret",
+                "rerank_url": "https://api.siliconflow.cn/v1", "rerank_model": "bge-reranker",
+            })
+        self.assertNotIn("authorization", seen_headers[0])
+        self.assertEqual(seen_headers[1].get("authorization"), "Bearer sf-secret")
+
+    def test_cookie_tieba_client_strict_forum_lock_and_captcha_stop(self):
+        self.assertEqual(tieba_account.normalize_forum(" 憨批吧 "), "憨批")
+        self.assertEqual(tieba_account.normalize_forum("吧"), "吧")
+        self.assertEqual(tieba_account.normalize_forum("bad\nforum"), "")
+
+        with self.assertRaises(ValueError):
+            tieba_account.CookieTiebaClient("STOKEN=only-stoken", "憨批")
+        with self.assertRaises(ValueError):
+            tieba_account.CookieTiebaClient("BDUSS=fake-bduss-12345678", "")
+
+        cli = tieba_account.CookieTiebaClient(
+            "BDUSS=fake-bduss-12345678; STOKEN=fake-stoken-87654321", "憨批吧", delay=0,
+        )
+        self.assertEqual(cli.target_forum, "憨批")
+        cli._identity_loaded = True
+        cli._self_uid = 999
+        cli._self_names = {"本人昵称"}
+
+        # 1. 收件箱：第 1 页全是别的吧，自动往第 2 页翻并严格只保留「憨批吧」的非本人来评
+        page_responses = {
+            "1": {
+                "error_code": "0",
+                "page": {"current_page": "1", "has_more": "1"},
+                "reply_list": [
+                    {"fname": "别的吧", "thread_id": "100", "post_id": "200", "content": "别的吧消息",
+                     "unread": "1", "replyer": {"id": "12", "name_show": "路人"}},
+                ],
+            },
+            "2": {
+                "error_code": "0",
+                "page": {"current_page": "2", "has_more": "0"},
+                "reply_list": [
+                    {"fname": "憨批", "thread_id": "300", "post_id": "401", "quote_pid": "400",
+                     "is_floor": "1", "title": "憨批吧测试帖", "content": "你行你上",
+                     "quote_content": "我觉得一般", "unread": "1",
+                     "replyer": {"id": "13", "name_show": "吧友甲"}},
+                    {"fname": "憨批", "thread_id": "300", "post_id": "402", "is_floor": "0",
+                     "title": "憨批吧测试帖", "content": "本人自己的回复", "unread": "1",
+                     "replyer": {"id": "999", "name_show": "本人昵称"}},
+                    {"fname": "其他吧", "thread_id": "301", "post_id": "403", "content": "跨吧混入",
+                     "unread": "1", "replyer": {"id": "14", "name_show": "路人乙"}},
+                ],
+            },
+        }
+        with mock.patch.object(cli._tb, "_client_post", side_effect=lambda path, params: page_responses[params["pn"]]):
+            res = cli.inbox(1)
+        self.assertFalse(res["has_more"])
+        self.assertEqual(len(res["reply_list"]), 1)
+        row = res["reply_list"][0]
+        self.assertEqual((row["thread_id"], row["post_id"], row["parent_post_id"]), (300, 401, 400))
+
+        # 2. 读帖与发评：硬拦截非「憨批吧」帖子
+        with mock.patch.object(cli._tb, "page_pb", return_value={
+            "forum": {"id": 99, "name": "别的吧"}, "thread": {"title": "跨吧帖"}, "post_list": [],
+        }):
+            with self.assertRaises(claw.ClawError) as ctx_err:
+                cli.thread_posts(8888)
+            self.assertIn("憨批吧", str(ctx_err.exception))
+            with self.assertRaises(claw.ClawError):
+                cli.send({"tid": 8888, "post_id": 1}, "测试")
+            with self.assertRaises(claw.ClawError):
+                cli.send_thread_comment(8888, "测试")
+            with self.assertRaises(claw.ClawError):
+                cli.agree(8888)
+
+        # 3. 本吧读帖：空正文 1 楼也作为主楼（不误当普通回复）
+        with mock.patch.object(cli._tb, "page_pb", return_value={
+            "forum": {"id": 13971645, "name": "憨批"},
+            "thread": {"title": "纯标题贴"},
+            "user_list": [{"id": 10, "name_show": "楼主"}, {"id": 11, "name_show": "二楼"}],
+            "post_list": [
+                {"id": 5001, "floor": 1, "author_id": 10, "content": []},
+                {"id": 5002, "floor": 2, "author_id": 11, "content": [{"type": 0, "text": "大家都这么做"}]},
+            ],
+        }):
+            bundle = cli.thread_posts(7777)
+        self.assertEqual(bundle["op_author"], "楼主")
+        self.assertEqual(len(bundle["posts"]), 1)
+        self.assertEqual(bundle["posts"][0]["post_id"], 5002)
+
+        # 4. 遇验证码立即停止且脱敏敏感凭据
+        with mock.patch.object(cli, "_web_tbs", return_value="tbs-123"), \
+                mock.patch.object(util, "safe_urlopen", return_value=(
+                    200, {}, json.dumps({"no": 0, "data": {"vcode": {"need_vcode": 1}}}).encode(),
+                )):
+            with self.assertRaises(claw.ClawError) as vcode_err:
+                cli.send_thread_comment(7777, "测试回复")
+            self.assertIn("验证码", str(vcode_err.exception))
+
+        # 5. 楼中楼核对走真实 floor_subs / _floor_from_post 链路，能匹配未改原评并拦截已编辑原评
+        with mock.patch.object(cli._tb, "_signed_post", return_value={
+            "subpost_num": 1,
+            "user_list": [{"id": 11, "name_show": "吧友甲"}],
+            "subpost_list": [
+                {"id": 6002, "author_id": 11, "time": 1700000000,
+                 "content": [{"type": 0, "text": "回复 @楼主 :你行你上"}]},
+            ],
+        }):
+            cli.check_nested({"tid": 7777, "parent_id": 6001, "post_id": 6002, "content": "你行你上"})
+            with self.assertRaises(claw.ClawError):
+                cli.check_nested({"tid": 7777, "parent_id": 6001, "post_id": 6002, "content": "已被修改的原话"})
+
+        # 6. 正常发评与凭据脱敏
+        with mock.patch.object(cli, "_web_tbs", return_value="tbs-123"), \
+                mock.patch.object(util, "safe_urlopen", return_value=(
+                    200, {}, json.dumps({"no": 0, "data": {"pid": "900123"}}).encode(),
+                )):
+            self.assertEqual(cli.send_thread_comment(7777, "测试回复"), 900123)
+        self.assertNotIn("fake-bduss-12345678", cli._scrub("err fake-bduss-12345678 fake-stoken-87654321"))
+        self.assertNotIn("fake-stoken-87654321", cli._scrub("err fake-bduss-12345678 fake-stoken-87654321"))
+
+    def test_replybot_tieba_cookie_mode_forum_lock_and_isolation(self):
+        fake_tieba_client = mock.MagicMock()
+        fake_tieba_client.inbox.return_value = {"reply_list": [
+            message(801, tid=950, content="大家都这么做，凭什么说我错？"),
+        ], "has_more": False}
+        fake_tieba_client.forum_threads.return_value = [
+            {"tid": 951, "title": "憨批吧日常", "abstract": "销量第一质量肯定最好",
+             "author": "吧友", "reply_num": 5, "is_self": False, "images": [], "source": "claw"},
+        ]
+        fake_tieba_client.thread_posts.return_value = {
+            "tid": 951, "title": "憨批吧日常", "op_content": "销量第一，质量肯定最好啊。",
+            "op_author": "吧友", "op_images": [], "op_is_self": False, "posts": [],
+        }
+        fake_tieba_client.send_thread_comment.return_value = 9951
+        fake_tieba_client.send.return_value = 9952
+
+        bot = replybot.ReplyBot(
+            self.app,
+            client_factory=mock.MagicMock(return_value=self.client),
+            tieba_client_factory=mock.MagicMock(return_value=fake_tieba_client),
+        )
+
+        # 未配置 BDUSS 时开启 tieba 模式应报错
+        with self.assertRaises(ValueError):
+            bot.configure(dict(
+                account_mode="tieba", target_forum="憨批", mode="draft",
+                tone="sharp", engine="local", revision=0,
+            ))
+
+        # 写入系统设置的贴吧登录态后，无需 TB_TOKEN 即可配置为限定「憨批吧」
+        self.app.db.set_config("tieba", {"cookie": "BDUSS=secret-bduss-alpha-001; STOKEN=secret-stoken-alpha-001"})
+        with self.assertRaises(ValueError):
+            bot.configure(dict(
+                account_mode="tieba", target_forum="", mode="draft",
+                tone="sharp", engine="local", revision=0,
+            ))
+        with self.assertRaises(ValueError):
+            bot.configure(dict(
+                account_mode="tieba", target_forum="憨批", mode="draft",
+                tone="sharp", engine="local", revision=0,
+                persona_note="含凭据 secret-bduss-alpha-001",
+            ))
+
+        cfg = bot.configure(dict(
+            account_mode="tieba", target_forum="憨批吧", mode="draft",
+            browse_mode="draft", browse_source="claw",
+            tone="sharp", engine="local", revision=0,
+        ))
+        self.assertEqual(cfg["account_mode"], "tieba")
+        self.assertEqual(cfg["target_forum"], "憨批")
+        self.assertTrue(cfg["has_tieba_cookie"])
+        self.assertNotIn("secret-bduss-alpha-001", json.dumps(cfg))
+        self.assertNotIn("secret-stoken-alpha-001", json.dumps(cfg))
+
+        # 同步来评 + 自主刷吧均走 CookieTiebaClient（完全不依赖 TB_TOKEN）
+        bot.sync()
+        summary = bot.browse_once(manual=True)
+        self.assertEqual(summary["drafted"], 1)
+        items = bot.view()["items"]
+        self.assertEqual(len(items), 2)
+
+        browse_item = next(it for it in items if it["source"] == "browse")
+        bot.send(browse_item["id"], browse_item["revision"], text=browse_item["draft"])
+        fake_tieba_client.send_thread_comment.assert_called_once_with(951, browse_item["draft"])
+        self.assertEqual(bot.memory_view()["counts"]["episodes"], 1)
+
+        # 更换系统设置里的 BDUSS 后，自动解除绑定并暂停，记忆隔离
+        self.app.db.set_config("tieba", {"cookie": "BDUSS=secret-bduss-beta-002"})
+        after_cookie_change = bot.settings()
+        self.assertEqual(after_cookie_change["mode"], "off")
+        self.assertEqual(after_cookie_change["browse_mode"], "off")
+        self.assertEqual(bot.memory_view()["counts"]["episodes"], 0)

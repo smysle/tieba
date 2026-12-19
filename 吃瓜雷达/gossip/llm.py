@@ -17,13 +17,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, Optional, Tuple
 
 from . import util
 
 PRESETS = {
     "openai": {"type": "openai", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
     "deepseek": {"type": "openai", "base_url": "https://api.deepseek.com", "model": "deepseek-chat"},
+    "volcengine": {"type": "openai", "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+                   "model": "deepseek-v4-1-flash-261214"},
     "moonshot": {"type": "openai", "base_url": "https://api.moonshot.cn/v1", "model": "moonshot-v1-32k"},
     "qwen": {"type": "openai",
              "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus"},
@@ -38,6 +40,7 @@ PRESETS = {
 ENV_KEYS = [
     ("OPENAI_API_KEY", "openai", "OPENAI_BASE_URL", "gpt-4o-mini"),
     ("DEEPSEEK_API_KEY", "deepseek", "DEEPSEEK_BASE_URL", "deepseek-chat"),
+    ("ARK_API_KEY", "volcengine", "ARK_BASE_URL", "deepseek-v4-1-flash-261214"),
     ("MOONSHOT_API_KEY", "moonshot", None, "moonshot-v1-32k"),
     ("DASHSCOPE_API_KEY", "qwen", None, "qwen-plus"),
     ("ZHIPUAI_API_KEY", "zhipu", None, "glm-4-flash"),
@@ -113,6 +116,21 @@ def _anthropic_url(base_url: str) -> str:
 
 def _openai_url(base_url: str) -> str:
     return util.api_endpoint(base_url or PRESETS["openai"]["base_url"], "/chat/completions")
+
+
+def is_ark_url(url: str) -> bool:
+    try:
+        host = (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        return False
+    return host == "volces.com" or host.endswith(".volces.com")
+
+
+def supports_ark_thinking(url: str, model: str) -> bool:
+    if not is_ark_url(url):
+        return False
+    low = str(model or "").strip().lower()
+    return any(tok in low for tok in ("deepseek", "doubao-seed", "glm-5", "kimi-k3", "qwen3", "coze"))
 
 
 def _is_transient_error(exc: BaseException) -> bool:
@@ -275,7 +293,7 @@ def _http_json(url: str, payload: dict, headers: Dict[str, str],
 
 
 def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
-         timeout: float = 240.0) -> Tuple[str, dict]:
+         timeout: float = 240.0, *, disable_thinking: bool = False) -> Tuple[str, dict]:
     kind = str((cfg or {}).get("type") or "").strip().lower()
     model = (cfg or {}).get("model") or ""
     started = time.monotonic()
@@ -375,6 +393,8 @@ def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
             "temperature": _resolve_temperature(cfg, 0.8),
             "max_tokens": max_tokens,
         }
+        if supports_ark_thinking(url, payload["model"]) and (disable_thinking or max_tokens <= 800):
+            payload["thinking"] = {"type": "disabled"}
         data = _http_json(url, payload, headers, timeout, secrets=[api_key])
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:

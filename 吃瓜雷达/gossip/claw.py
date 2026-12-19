@@ -34,6 +34,65 @@ def _text(value, limit: int = 1000) -> str:
     return tieba.flatten_content(value).strip()[:limit]
 
 
+def _extract_images(content, limit: int = 4) -> list:
+    """从贴吧结构化内容或 media 列表中提取 HTTPS 图片链接。"""
+    items = content if isinstance(content, list) else ([content] if isinstance(content, dict) else [])
+    urls = []
+    seen = set()
+    for block in items:
+        if not isinstance(block, dict):
+            continue
+        btype = str(block.get("type", ""))
+        if btype not in ("3", "image", "pic", ""):
+            continue
+        raw = (
+            block.get("origin_src")
+            or block.get("big_cdn_src")
+            or block.get("cdn_src")
+            or block.get("origin_pic")
+            or block.get("big_pic")
+            or block.get("src_pic")
+            or block.get("src")
+            or ""
+        )
+        url = str(raw or "").strip()
+        if url.startswith("//"):
+            url = "https:" + url
+        if not (url.startswith("https://") or url.startswith("http://")):
+            continue
+        if url not in seen:
+            seen.add(url)
+            urls.append(url)
+        if len(urls) >= limit:
+            break
+    return urls
+
+
+def _user_map(rows) -> dict:
+    out = {}
+    if not isinstance(rows, list):
+        return out
+    for user in rows:
+        if not isinstance(user, dict):
+            continue
+        uid = identifier(user.get("id") or user.get("user_id"))
+        if not uid:
+            continue
+        name = _text(user.get("name_show") or user.get("name") or user.get("user_name"), 64)
+        if name:
+            out[uid] = name
+    return out
+
+
+def _author_name(row: dict, users: dict) -> str:
+    author = row.get("author") if isinstance(row.get("author"), dict) else {}
+    name = _text(author.get("name_show") or author.get("name") or row.get("user_name"), 64)
+    if name:
+        return name
+    uid = identifier(row.get("author_id") or author.get("id"))
+    return users.get(uid, "") if uid else ""
+
+
 def _consistent_id(row: dict, fields: tuple) -> int:
     values = set()
     for key in fields:
@@ -172,3 +231,142 @@ class ClawClient:
                 or receipt in (0, target, item["parent_id"])):
             raise ClawError("回执中的帖子或新评论编号无法确认", uncertain=True)
         return receipt
+
+    def send_thread_comment(self, tid: int, text: str) -> int:
+        """在主帖下新发一层评论（仅用于自主刷吧选定评论主帖时）。"""
+        thread_id = identifier(tid)
+        if not thread_id:
+            raise ClawError("无法确定要评论的帖子编号")
+        data = self._request("/c/c/claw/addPost", payload={"thread_id": thread_id, "content": text})
+        receipt = identifier(data.get("post_id"))
+        if identifier(data.get("thread_id")) != thread_id or receipt <= 0:
+            raise ClawError("回执中的帖子或新评论编号无法确认", uncertain=True)
+        return receipt
+
+    def forum_threads(self, pn: int = 1, sort_type: int = 3) -> list:
+        """获取 Claw 授权社区首页帖子列表。sort_type: 0=最新, 3=热门。"""
+        query = urllib.parse.urlencode({"pn": max(1, int(pn)), "sort_type": int(sort_type)})
+        data = self._request("/c/f/frs/page_claw?" + query)
+        raw_list = data.get("thread_list")
+        if not isinstance(raw_list, list):
+            raise ClawError("贴吧未返回帖子列表")
+        users = _user_map(data.get("user_list"))
+        threads = []
+        for row in raw_list:
+            if not isinstance(row, dict):
+                continue
+            tid = identifier(row.get("id") or row.get("tid") or row.get("thread_id"))
+            if not tid:
+                continue
+            title = _text(row.get("title"), 160)
+            abstract = _text(row.get("abstract") or row.get("content"), 400)
+            if not title and not abstract:
+                continue
+            author_obj = row.get("author") if isinstance(row.get("author"), dict) else {}
+            is_self = str(row.get("is_self") or author_obj.get("is_self") or "").lower() in ("1", "true")
+            images = _extract_images(row.get("media")) or _extract_images(row.get("abstract"))
+            threads.append({
+                "tid": tid,
+                "title": title,
+                "abstract": abstract,
+                "author": _author_name(row, users),
+                "reply_num": util.safe_int(row.get("reply_num"), 0),
+                "is_self": is_self,
+                "images": images,
+                "source": "claw",
+            })
+        return threads
+
+    def thread_posts(self, tid: int, pn: int = 1, order: int = 0) -> dict:
+        """获取 Claw 授权社区内某帖的主楼与前排楼层。order: 0=正序, 1=倒序, 2=热门。"""
+        thread_id = identifier(tid)
+        if not thread_id:
+            raise ClawError("帖子编号无效")
+        query = urllib.parse.urlencode({"kz": thread_id, "pn": max(1, int(pn)), "r": int(order)})
+        data = self._request("/c/f/pb/page_claw?" + query)
+        raw_posts = data.get("post_list")
+        if not isinstance(raw_posts, list):
+            raise ClawError("贴吧未返回楼层列表")
+        users = _user_map(data.get("user_list"))
+        thread_meta = data.get("thread") if isinstance(data.get("thread"), dict) else {}
+        title = _text(thread_meta.get("title"), 160)
+        op_content = ""
+        op_author = ""
+        op_images = []
+        op_is_self = False
+        posts = []
+        for row in raw_posts:
+            if not isinstance(row, dict) or str(row.get("is_deleted")) == "1":
+                continue
+            pid = identifier(row.get("id") or row.get("post_id"))
+            floor = util.safe_int(row.get("floor"), 0)
+            author_obj = row.get("author") if isinstance(row.get("author"), dict) else {}
+            author = _author_name(row, users)
+            is_self = str(row.get("is_self") or author_obj.get("is_self") or "").lower() in ("1", "true")
+            content = _text(row.get("content"), 1000)
+            images = _extract_images(row.get("content"))
+            if floor == 1 and not op_content and not op_images:
+                op_content = content
+                op_author = author
+                op_images = images
+                op_is_self = is_self
+                if not title:
+                    title = _text(row.get("title"), 160)
+                continue
+            if not pid:
+                continue
+            if len(posts) >= 24:
+                break
+            posts.append({
+                "post_id": pid,
+                "parent_id": 0,
+                "floor": floor,
+                "author": author,
+                "content": content,
+                "images": images,
+                "likes": util.safe_int((row.get("agree") or {}).get("agree_num")
+                                       if isinstance(row.get("agree"), dict) else row.get("likes"), 0),
+                "is_self": is_self,
+            })
+            sub_wrap = row.get("sub_post_list")
+            sub_rows = sub_wrap.get("sub_post_list") if isinstance(sub_wrap, dict) else sub_wrap
+            if isinstance(sub_rows, list):
+                for srow in sub_rows[:4]:
+                    if not isinstance(srow, dict) or str(srow.get("is_deleted")) == "1":
+                        continue
+                    spid = identifier(srow.get("id") or srow.get("post_id"))
+                    if not spid or spid == pid:
+                        continue
+                    sauthor_obj = srow.get("author") if isinstance(srow.get("author"), dict) else {}
+                    posts.append({
+                        "post_id": spid,
+                        "parent_id": pid,
+                        "floor": floor,
+                        "author": _author_name(srow, users),
+                        "content": _text(srow.get("content"), 600),
+                        "images": _extract_images(srow.get("content")),
+                        "quote": content[:260],
+                        "likes": 0,
+                        "is_self": str(srow.get("is_self") or sauthor_obj.get("is_self") or "").lower() in ("1", "true"),
+                    })
+        return {
+            "tid": thread_id,
+            "title": title,
+            "op_content": op_content,
+            "op_author": op_author,
+            "op_images": op_images,
+            "op_is_self": op_is_self,
+            "posts": posts,
+        }
+
+    def agree(self, tid: int, *, post_id: int = 0, obj_type: int = 3) -> bool:
+        """点赞主帖或楼层。obj_type: 1=楼层, 2=楼中楼, 3=主帖。"""
+        thread_id = identifier(tid)
+        if not thread_id or obj_type not in (1, 2, 3):
+            raise ClawError("点赞目标参数无效")
+        payload = {"thread_id": thread_id, "obj_type": int(obj_type), "op_type": 0}
+        pid = identifier(post_id) if post_id else 0
+        if pid:
+            payload["post_id"] = pid
+        self._request("/c/c/claw/opAgree", payload=payload)
+        return True

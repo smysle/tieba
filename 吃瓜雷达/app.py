@@ -40,7 +40,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List, Optional, Set, Tuple
 
-from gossip import claw, db, image, linker, llm, media, monitor, notifier, prompts, render, replybot
+from gossip import claw, db, embed, image, linker, llm, media, monitor, notifier, prompts, render, replybot
 from gossip import summarize, util, vision
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -1260,6 +1260,18 @@ class Handler(BaseHTTPRequestHandler):
                 before = _parse_int((query.get("before") or [0])[0], "before",
                                     min_val=0, max_val=util.SQLITE_INT_MAX)
                 return self._json({"ok": True, **app.replybot.view(before)})
+            if route == "bot/memory":
+                limit = _parse_int((query.get("limit") or [25])[0], "limit", min_val=1, max_val=100)
+                return self._json({"ok": True, **app.replybot.memory_view(limit)})
+            if route == "bot/memory/export":
+                md = app.replybot.memory_export().encode("utf-8")
+                return self._send(
+                    200, md, "text/markdown; charset=utf-8",
+                    extra={
+                        "Cache-Control": "private, no-store",
+                        "Content-Disposition": 'attachment; filename="bot-memory.md"',
+                    },
+                )
             if route == "state":
                 compact = query.get("compact") == ["1"]
                 marker = app.dashboard_snapshot("radar") if compact else ""
@@ -1318,7 +1330,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if method == "POST":
-            body_limit = MAX_IMPORT_BYTES if route == "lottery/verify" else MAX_BODY_BYTES
+            body_limit = MAX_IMPORT_BYTES if route in ("lottery/verify", "bot/preview") else MAX_BODY_BYTES
             body = self._body(max_bytes=body_limit)
             if route == "auth/session":
                 return self._auth_session()
@@ -1347,6 +1359,9 @@ class Handler(BaseHTTPRequestHandler):
             if route == "config/test":
                 snapshot = app.config_snapshot(body.get("revision"))
                 return self._json({"ok": True, "result": llm.test(snapshot)})
+            if route == "config/test-embedding":
+                snapshot = app.config_snapshot(body.get("revision"))
+                return self._json({"ok": True, "result": embed.test(snapshot)})
             if route == "notify/test-email":
                 return self._notify_test_email(body)
             if route == "alerts/read-all":
@@ -1479,6 +1494,7 @@ class Handler(BaseHTTPRequestHandler):
         llm_cfg = database.get_config("llm", {}) or {}
         image_cfg = image.config_of(database)
         vision_cfg = vision.config_of(database)
+        embed_cfg = embed.config_of(database)
         mon_cfg = database.get_config("monitor", {}) or {}
         notify_cfg = database.get_config("notify", {}) or {}
         resolved = llm.resolve(database)
@@ -1524,6 +1540,20 @@ class Handler(BaseHTTPRequestHandler):
                 "enabled": bool(vision_cfg.get("enabled")),
                 "configured": vision.configured(vision_cfg),
                 "key_hint": util.mask_secret(vision_cfg.get("api_key", "")),
+                "presets": {k: {"base_url": v["base_url"], "model": v["model"], "type": v["type"]}
+                            for k, v in vision.PRESETS.items()},
+            },
+            "embedding": {
+                "type": embed_cfg.get("type", "volcengine"),
+                "base_url": llm._sanitize_public_url(embed_cfg.get("base_url", "")),
+                "model": embed_cfg.get("model", ""),
+                "enabled": bool(embed_cfg.get("enabled")),
+                "configured": embed.configured(embed_cfg),
+                "key_hint": util.mask_secret(embed_cfg.get("api_key", "")),
+                "rerank_url": llm._sanitize_public_url(embed_cfg.get("rerank_url", "")),
+                "rerank_model": embed_cfg.get("rerank_model", ""),
+                "presets": {k: {"base_url": v["base_url"], "model": v["model"], "type": v["type"]}
+                            for k, v in embed.PRESETS.items()},
             },
             "notify": notifier.public_notify_config(notify_cfg),
             "cli_config_allowed": _cli_config_allowed(),
@@ -2263,6 +2293,48 @@ class Handler(BaseHTTPRequestHandler):
 
         return notifier.normalize_notify_config(current)
 
+    def _prepare_embedding_config(self, database, raw_section: dict) -> dict:
+        incoming = dict(raw_section)
+        current = dict(database.get_config("embedding", {}) or {})
+        previous = embed.config_of(database)
+        for key in ("type", "model", "rerank_model"):
+            if incoming.get(key) is not None:
+                current[key] = _ensure_str(incoming[key], "embedding." + key).strip()
+        kind = str(current.get("type") or previous.get("type") or "volcengine").strip().lower()
+        if kind not in ("volcengine", "openai", "local"):
+            raise HttpError(400, "embedding.type 只能是 volcengine / openai / local")
+        current["type"] = kind
+        if incoming.get("enabled") is not None:
+            enabled = _parse_bool(incoming["enabled"], "embedding.enabled")
+        else:
+            enabled = bool(previous.get("enabled"))
+        current["enabled"] = enabled
+        is_local = kind == "local"
+        defaults = embed.PRESETS.get(kind, {}).get("base_url", "")
+        type_changed = kind != previous.get("type")
+        if is_local:
+            current["base_url"] = ""
+            if incoming.get("api_key") == "__clear__":
+                current.pop("api_key", None)
+        else:
+            adding_key = bool(incoming.get("api_key") and incoming["api_key"] != "__clear__"
+                              and not previous.get("api_key"))
+            self._apply_secret_and_base_url(
+                current, incoming, "embedding", default_base=defaults,
+                enabling=enabled and (type_changed or not previous.get("enabled") or adding_key),
+            )
+            for field in ("base_url", "api_key"):
+                if incoming.get(field) is not None:
+                    current[field] = incoming[field]
+        if incoming.get("rerank_url") is not None:
+            raw_rr = _ensure_str(incoming["rerank_url"], "embedding.rerank_url").strip()
+            if raw_rr:
+                if "?" in raw_rr:
+                    raise HttpError(400, "embedding.rerank_url 请勿携带查询参数")
+                raw_rr = self._validate_base_url(raw_rr, "embedding.rerank_url", resolve_dns=enabled)
+            current["rerank_url"] = raw_rr
+        return current
+
     def _save_config(self, body: dict) -> None:
         app = self._app()
         database = app.db
@@ -2271,6 +2343,7 @@ class Handler(BaseHTTPRequestHandler):
             ("tieba", self._prepare_tieba_config),
             ("monitor", self._prepare_monitor_config),
             ("vision", self._prepare_vision_config),
+            ("embedding", self._prepare_embedding_config),
             ("image", self._prepare_image_config),
             ("notify", self._prepare_notify_config),
         )
@@ -2307,6 +2380,18 @@ class Handler(BaseHTTPRequestHandler):
             bot.configure(body)
         elif parts == ["sync"]:
             bot.sync()
+        elif parts == ["browse"]:
+            summary = bot.browse_once(manual=True)
+            return self._json({"ok": True, "summary": summary, **bot.view()})
+        elif parts == ["memory", "delete"]:
+            kind = _ensure_str(body.get("kind"), "记忆类型")
+            key = _ensure_str(body.get("key"), "记忆标识")
+            memory = bot.delete_memory(kind, key)
+            return self._json({"ok": True, "memory": memory, **bot.view()})
+        elif parts == ["memory", "clear"]:
+            scope = _ensure_str(body.get("scope") or "all", "清理范围")
+            memory = bot.clear_memory(scope)
+            return self._json({"ok": True, "memory": memory, **bot.view()})
         elif len(parts) == 2 and parts[1] in ("write", "dismiss", "send"):
             item_id = _parse_int(parts[0], "消息编号", min_val=1, max_val=util.SQLITE_INT_MAX)
             revision = _parse_int(body.get("revision"), "消息版本", min_val=1)

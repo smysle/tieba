@@ -1444,6 +1444,7 @@
       <div class="bot-actions">
         <button type="button" class="btn small hidden" id="bot-pause">立即暂停</button>
         <button type="button" class="btn small" id="bot-refresh">刷新</button>
+        <button type="button" class="btn small" id="bot-browse-now" disabled>逛一圈</button>
         <button type="button" class="btn small primary" id="bot-sync" disabled>同步来评</button>
       </div>
     </div>
@@ -1451,42 +1452,55 @@
     <div class="bot-layout">
       <form class="surface-card bot-panel bot-studio" id="bot-preview-form">
         <div class="bot-heading">
-          <h2>试写一条</h2>
+          <h2>试写锐评</h2>
           <button class="link-btn" type="button" id="bot-sample">换个例子</button>
         </div>
         <div id="bot-source" class="bot-source hidden"></div>
-        <label for="bot-content" class="ctrl-label">要回的那句话</label>
-        <textarea id="bot-content" class="input" maxlength="1000" rows="3" required placeholder="粘贴对方的原话，或从雷达楼层点「锐评」"></textarea>
+        <label for="bot-content" class="ctrl-label">要回的那句话（可直接粘贴截图）</label>
+        <textarea id="bot-content" class="input" maxlength="1000" rows="3" placeholder="粘贴对方的原话，从雷达楼层点「锐评」，或直接 Ctrl+V 贴一张帖子截图"></textarea>
+        <div class="bot-attach-row">
+          <label class="btn small ghost bot-upload-btn" for="bot-image-file">附带截图识图</label>
+          <input id="bot-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+          <span id="bot-image-status" class="hint">可配合 DeepSeek deepseek-flash 看图拆台</span>
+          <button type="button" class="link-btn hidden" id="bot-image-clear">移除图片</button>
+        </div>
         <details id="bot-background">
-          <summary>补充前文和父楼</summary>
+          <summary>补充主楼、前文和父楼</summary>
+          <label for="bot-op-content" class="ctrl-label">主楼内容</label>
+          <textarea id="bot-op-content" class="input" maxlength="1000" rows="2" placeholder="楼主发了什么（从雷达点锐评会自动带入）"></textarea>
           <label for="bot-quote" class="ctrl-label">对方正在回复的原话</label>
           <textarea id="bot-quote" class="input" maxlength="1000" rows="2" placeholder="对方引用或回应的是哪句话？"></textarea>
           <label for="bot-parent" class="ctrl-label">父楼内容</label>
           <textarea id="bot-parent" class="input" maxlength="1000" rows="2" placeholder="涉及楼中楼时可填写"></textarea>
         </details>
         <div class="bot-generate">
-          <div class="bot-tones" id="bot-tones" role="group" aria-label="锐评语气">
-            <button type="button" data-tone="dry" aria-pressed="false">冷讽</button>
-            <button type="button" data-tone="sharp" aria-pressed="true">一针见血</button>
-            <button type="button" data-tone="cutting" aria-pressed="false">不留情面</button>
+          <div class="bot-tones" id="bot-tones" role="group" aria-label="锐评路数">
+            <button type="button" data-tone="sharp" aria-pressed="true">冷笑拆穿</button>
+            <button type="button" data-tone="dry" aria-pressed="false">阴阳捧杀</button>
+            <button type="button" data-tone="cutting" aria-pressed="false">降维看乐子</button>
           </div>
-          <button id="bot-write" type="submit" class="btn primary">生成锐评</button>
+          <div class="bot-actions">
+            <label class="checkline bot-multi-toggle"><input type="checkbox" id="bot-multi" checked><span>三条全出</span></label>
+            <button id="bot-write" type="submit" class="btn primary">生成锐评</button>
+          </div>
         </div>
         <div class="bot-output" aria-live="polite">
           <div class="bot-heading">
             <span id="bot-output-label">回复预览</span>
             <button type="button" class="link-btn hidden" id="bot-copy">复制</button>
           </div>
+          <p id="bot-image-summary" class="bot-img-note hidden"></p>
           <p id="bot-reply">试写只生成草稿。</p>
+          <div id="bot-choices" class="bot-choices hidden"></div>
         </div>
       </form>
 
       <form class="surface-card bot-panel bot-settings" id="bot-settings" autocomplete="off">
         <div class="bot-heading">
-          <h2>自动回复</h2>
+          <h2>自动回复与自主刷吧</h2>
           <span id="bot-dirty" class="hint"></span>
         </div>
-        <label for="bot-mode" class="ctrl-label">运行方式</label>
+        <label for="bot-mode" class="ctrl-label">回复我的消息</label>
         <select class="input" id="bot-mode">
           <option value="off">暂停</option>
           <option value="draft">仅生成草稿</option>
@@ -1495,23 +1509,76 @@
         <p class="hint" id="bot-mode-hint">暂停期间可以试写。</p>
         <div class="bot-heading bot-field">
           <label for="bot-engine" class="ctrl-label">回复引擎</label>
-          <button type="button" class="link-btn" id="bot-model-settings">配置模型</button>
+          <div class="bot-actions">
+            <button type="button" class="link-btn" id="bot-model-settings">配置模型</button>
+            <button type="button" class="link-btn" id="bot-vision-settings">配置识图</button>
+          </div>
         </div>
         <select class="input" id="bot-engine">
           <option value="local">本地句库</option>
           <option value="model">文本模型</option>
         </select>
         <p class="hint" id="bot-engine-hint"></p>
-        <div class="bot-heading bot-field">
-          <label for="bot-token" class="ctrl-label">贴吧 Bot 令牌</label>
-          <div class="bot-actions">
-            <a href="https://tieba.baidu.com/mo/q/hybrid-usergrow-activity/clawToken" target="_blank" rel="noopener noreferrer" class="link-btn">领取令牌 ↗</a>
-            <button type="button" id="bot-clear-token" class="link-btn hidden">清除</button>
+        <label for="bot-account-mode" class="ctrl-label bot-field">账号来源</label>
+        <select class="input" id="bot-account-mode">
+          <option value="tieba">贴吧登录态账号（BDUSS / Cookie，限定单吧）</option>
+          <option value="claw">贴吧 Claw 令牌（TB_TOKEN）</option>
+        </select>
+        <div id="bot-tieba-box" class="hidden">
+          <div class="bot-heading bot-field">
+            <label for="bot-target-forum" class="ctrl-label">限定贴吧（仅在此吧活动）</label>
+            <button type="button" class="link-btn" id="bot-tieba-settings">配置登录态</button>
           </div>
+          <input class="input" type="text" id="bot-target-forum" maxlength="40" placeholder="例如：憨批">
+          <p class="hint" id="bot-tieba-hint">复用系统设置中的 BDUSS / Cookie，所有收件箱、逛帖与发评均严格限定在此贴吧。</p>
         </div>
-        <input class="input" type="password" id="bot-token" autocomplete="new-password" maxlength="4096" placeholder="TB_TOKEN">
-        <p class="hint" id="bot-token-hint">使用贴吧 Claw 签发的 TB_TOKEN。</p>
-        <p class="hint">仅回复贴吧 Claw 授权社区的来评。雷达里的普通帖子可试写、复制。</p>
+        <div id="bot-claw-box">
+          <div class="bot-heading bot-field">
+            <label for="bot-token" class="ctrl-label">贴吧 Bot 令牌</label>
+            <div class="bot-actions">
+              <a href="https://tieba.baidu.com/mo/q/hybrid-usergrow-activity/clawToken" target="_blank" rel="noopener noreferrer" class="link-btn">领取令牌 ↗</a>
+              <button type="button" id="bot-clear-token" class="link-btn hidden">清除</button>
+            </div>
+          </div>
+          <input class="input" type="password" id="bot-token" autocomplete="new-password" maxlength="4096" placeholder="TB_TOKEN">
+          <p class="hint" id="bot-token-hint">使用贴吧 Claw 签发的 TB_TOKEN。</p>
+        </div>
+
+        <div class="settings-divider"></div>
+        <label for="bot-browse-mode" class="ctrl-label">自主刷吧</label>
+        <select class="input" id="bot-browse-mode">
+          <option value="off">关闭</option>
+          <option value="draft">逛吧并写好草稿（待确认）</option>
+          <option value="auto">逛吧并自动发评</option>
+        </select>
+        <p class="hint" id="bot-browse-hint"></p>
+        <details id="bot-browse-advanced">
+          <summary>刷吧与人设细项</summary>
+          <div class="bot-browse-grid">
+            <label class="ctrl-label">刷吧来源
+              <select class="input" id="bot-browse-source">
+                <option value="claw" id="bot-browse-source-main">Claw 授权社区</option>
+                <option value="radar">仅本地雷达帖（只出草稿）</option>
+                <option value="both" id="bot-browse-source-both">Claw + 雷达都逛</option>
+              </select>
+            </label>
+            <label class="ctrl-label">排序
+              <select class="input" id="bot-browse-sort">
+                <option value="hot">热门帖子</option>
+                <option value="new">最新帖子</option>
+              </select>
+            </label>
+            <label class="ctrl-label">间隔（分钟）
+              <input class="input" type="number" id="bot-browse-interval" min="5" max="240" step="1" value="15">
+            </label>
+          </div>
+          <label class="checkline bot-field"><input type="checkbox" id="bot-browse-like">
+            <span id="bot-browse-like-label">逛到乐子帖顺手点赞</span>
+          </label>
+          <label for="bot-persona" class="ctrl-label bot-field">人设与关注点补充（可选）</label>
+          <textarea class="input" id="bot-persona" rows="2" maxlength="300" placeholder="例如：混游戏和硬件区，讨厌云玩家与营销号，句式尽量简短"></textarea>
+        </details>
+
         <p id="bot-save-error" class="bot-error hidden" role="alert"></p>
         <div class="bot-save-row">
           <span id="bot-saved-tone" class="hint"></span>
@@ -1519,16 +1586,44 @@
         </div>
       </form>
 
-      <section class="surface-card bot-panel bot-inbox" aria-label="回复我的消息">
+      <section class="surface-card bot-panel bot-inbox" aria-label="消息与刷吧队列">
         <div class="bot-heading">
-          <h2>回复我的消息</h2>
+          <div class="bot-actions">
+            <h2>消息与刷吧队列</h2>
+            <div class="bot-filter" id="bot-filter" role="group" aria-label="来源筛选">
+              <button type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" data-filter="inbox" aria-pressed="false">回复我的</button>
+              <button type="button" data-filter="browse" aria-pressed="false">自主刷吧</button>
+            </div>
+          </div>
           <span class="hint" id="bot-last-poll"></span>
         </div>
         <div id="bot-list"></div>
         <div id="bot-pager" class="bot-actions hidden">
           <button type="button" class="btn small" id="bot-newer">上一页</button>
-          <button type="button" class="btn small" id="bot-older">更早来评</button>
+          <button type="button" class="btn small" id="bot-older">更早记录</button>
         </div>
+      </section>
+
+      <section class="surface-card bot-panel bot-memory" aria-label="Bot 持久记忆">
+        <details id="bot-memory-panel">
+          <summary id="bot-memory-summary">Bot 持久记忆（帖子 0 · 吧友 0 · 热梗 0 · 发言 0）</summary>
+          <div class="bot-memory-bar">
+            <div class="bot-filter" id="bot-memory-tabs" role="tablist" aria-label="记忆分类">
+              <button type="button" role="tab" data-mtab="threads" aria-selected="true">帖子记忆</button>
+              <button type="button" role="tab" data-mtab="users" aria-selected="false">吧友印象</button>
+              <button type="button" role="tab" data-mtab="memes" aria-selected="false">吧内热梗</button>
+              <button type="button" role="tab" data-mtab="episodes" aria-selected="false">近期发言</button>
+              <button type="button" role="tab" data-mtab="browse" aria-selected="false">刷吧足迹</button>
+            </div>
+            <div class="bot-actions">
+              <a class="btn small ghost" id="bot-memory-export" href="/api/bot/memory/export" download="bot-memory.md">导出 Markdown</a>
+              <button type="button" class="btn small" id="bot-memory-refresh">刷新记忆</button>
+              <button type="button" class="btn small ghost" id="bot-memory-clear">清空本类</button>
+            </div>
+          </div>
+          <div id="bot-memory-list" class="bot-memory-list"></div>
+        </details>
       </section>
     </div>
   </section>
@@ -1628,13 +1723,62 @@
           <button id="btn-test-llm" class="btn ghost small" type="button">测试已保存的模型</button>
           <span id="llm-test" class="muted small"></span>
         </div>
+
+        <div class="settings-divider"></div>
+
+        <h3>记忆语义嵌入与重排（可选）</h3>
+        <p class="hint">默认已内置 SQLite FTS5 中文跨帖检索。启用嵌入后升级为「FTS5 + 语义向量 RRF 混合检索」，推荐火山方舟 <code>doubao-embedding-vision-251215</code>（多模态嵌入）或本机 <code>fastembed</code>。</p>
+        <label class="checkline"><input type="checkbox" id="cfg-embed-enabled">
+          <span>启用记忆语义嵌入模型</span>
+        </label>
+        <div class="grid2">
+          <label>快捷预设
+            <select id="cfg-embed-preset" class="input">
+              <option value="">— 手动填写 —</option>
+            </select>
+          </label>
+          <label>接口类型
+            <select id="cfg-embed-type" class="input">
+              <option value="volcengine">火山方舟多模态嵌入</option>
+              <option value="openai">OpenAI 兼容 (/embeddings)</option>
+              <option value="local">本地 fastembed（Python 3.10+）</option>
+            </select>
+          </label>
+          <label>Base URL
+            <input id="cfg-embed-base" class="input" placeholder="https://ark.cn-beijing.volces.com/api/v3">
+          </label>
+          <label>嵌入模型
+            <input id="cfg-embed-model" class="input" placeholder="doubao-embedding-vision-251215">
+          </label>
+          <label>API Key
+            <div class="secret-row">
+              <input id="cfg-embed-key" class="input" type="password" placeholder="留空 = 不修改">
+              <button id="btn-clear-embed-key" class="btn ghost small" type="button" data-clear-secret="embedding">清除</button>
+            </div>
+          </label>
+          <label>可选重排地址（Rerank，留空用本地 RRF）
+            <input id="cfg-embed-rerank-url" class="input" placeholder="如 https://api.siliconflow.cn/v1">
+          </label>
+          <label>可选重排模型
+            <input id="cfg-embed-rerank-model" class="input" placeholder="如 BAAI/bge-reranker-v2-m3">
+          </label>
+        </div>
+        <div class="row-actions">
+          <button id="btn-test-embed" class="btn ghost small" type="button">测试已保存的嵌入</button>
+          <span id="embed-test" class="muted small"></span>
+        </div>
       </section>
 
       <!-- Tab 3: 识图与封面 -->
       <section id="settings-panel-media" class="settings-sec hidden" data-spanel="media" role="tabpanel" aria-labelledby="settings-tab-media">
         <h3>多模态识图（可选）</h3>
-        <p class="hint">支持 OpenAI 兼容服务、Anthropic 和本机 CLI。关闭多模态模型后，点击「识图」会尝试使用本机 macOS Vision OCR。</p>
+        <p class="hint">支持 OpenAI 兼容服务（接入 DeepSeek API 请选 <code>deepseek</code> 预设使用 <code>deepseek-flash</code>）、Anthropic 和本机 CLI。关闭多模态模型后，点击「识图」会尝试使用本机 macOS Vision OCR。</p>
         <div class="grid2">
+          <label>快捷预设
+            <select id="cfg-vision-preset" class="input">
+              <option value="">— 手动填写 —</option>
+            </select>
+          </label>
           <label>类型
             <select id="cfg-vision-type" class="input">
               <option value="openai">OpenAI 兼容</option>
@@ -1643,10 +1787,10 @@
             </select>
           </label>
           <label>模型
-            <input id="cfg-vision-model" class="input" placeholder="gpt-4o-mini / claude-cli">
+            <input id="cfg-vision-model" class="input" placeholder="deepseek-flash / gpt-4o-mini">
           </label>
           <label>Base URL
-            <input id="cfg-vision-base" class="input" placeholder="https://api.openai.com/v1">
+            <input id="cfg-vision-base" class="input" placeholder="https://api.deepseek.com">
           </label>
           <label>API Key
             <div class="secret-row">

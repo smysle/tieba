@@ -247,23 +247,30 @@ CREATE TABLE IF NOT EXISTS alert_outbox (
 CREATE INDEX IF NOT EXISTS idx_outbox_tid ON alert_outbox(tid);
 
 CREATE TABLE IF NOT EXISTS bot_inbox (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    account     TEXT NOT NULL,
-    tid         INTEGER NOT NULL,
-    post_id     INTEGER NOT NULL,
-    parent_id   INTEGER NOT NULL,
-    title       TEXT NOT NULL,
-    author      TEXT NOT NULL,
-    content     TEXT NOT NULL,
-    quote       TEXT NOT NULL,
-    received    REAL NOT NULL,
-    status      TEXT NOT NULL,
-    auto_epoch  INTEGER NOT NULL DEFAULT 0,
-    revision    INTEGER NOT NULL DEFAULT 1,
-    draft       TEXT NOT NULL DEFAULT '',
-    note        TEXT NOT NULL DEFAULT '',
-    attempted   REAL NOT NULL DEFAULT 0,
-    receipt     INTEGER NOT NULL DEFAULT 0,
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    account         TEXT NOT NULL,
+    tid             INTEGER NOT NULL,
+    post_id         INTEGER NOT NULL,
+    parent_id       INTEGER NOT NULL,
+    title           TEXT NOT NULL,
+    author          TEXT NOT NULL,
+    content         TEXT NOT NULL,
+    quote           TEXT NOT NULL,
+    received        REAL NOT NULL,
+    status          TEXT NOT NULL,
+    auto_epoch      INTEGER NOT NULL DEFAULT 0,
+    revision        INTEGER NOT NULL DEFAULT 1,
+    draft           TEXT NOT NULL DEFAULT '',
+    note            TEXT NOT NULL DEFAULT '',
+    attempted       REAL NOT NULL DEFAULT 0,
+    receipt         INTEGER NOT NULL DEFAULT 0,
+    source          TEXT NOT NULL DEFAULT 'inbox',
+    target_kind     TEXT NOT NULL DEFAULT 'post',
+    op_content      TEXT NOT NULL DEFAULT '',
+    images_json     TEXT NOT NULL DEFAULT '[]',
+    context_json    TEXT NOT NULL DEFAULT '{}',
+    candidates_json TEXT NOT NULL DEFAULT '[]',
+    reason          TEXT NOT NULL DEFAULT '',
     UNIQUE(account, tid, post_id)
 );
 CREATE INDEX IF NOT EXISTS idx_bot_status ON bot_inbox(account, status, id);
@@ -283,7 +290,87 @@ CREATE TABLE IF NOT EXISTS bot_sync (
     latest_post INTEGER NOT NULL DEFAULT 0,
     last_poll   REAL NOT NULL DEFAULT 0,
     retry_at    REAL NOT NULL DEFAULT 0,
-    message     TEXT NOT NULL DEFAULT ''
+    message     TEXT NOT NULL DEFAULT '',
+    last_browse REAL NOT NULL DEFAULT 0,
+    browse_note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS bot_thread_memory (
+    account     TEXT NOT NULL,
+    tid         INTEGER NOT NULL,
+    title       TEXT NOT NULL DEFAULT '',
+    summary     TEXT NOT NULL DEFAULT '',
+    my_stance   TEXT NOT NULL DEFAULT '',
+    reply_count INTEGER NOT NULL DEFAULT 0,
+    importance  REAL NOT NULL DEFAULT 1.0,
+    last_seen   REAL NOT NULL DEFAULT 0,
+    updated_at  REAL NOT NULL DEFAULT 0,
+    embedding   BLOB DEFAULT NULL,
+    PRIMARY KEY (account, tid)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_tmem_recent ON bot_thread_memory(account, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS bot_user_memory (
+    account      TEXT NOT NULL,
+    user_key     TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    persona      TEXT NOT NULL DEFAULT '',
+    notes        TEXT NOT NULL DEFAULT '',
+    interactions INTEGER NOT NULL DEFAULT 0,
+    importance   REAL NOT NULL DEFAULT 1.0,
+    last_tid     INTEGER NOT NULL DEFAULT 0,
+    last_seen    REAL NOT NULL DEFAULT 0,
+    updated_at   REAL NOT NULL DEFAULT 0,
+    embedding    BLOB DEFAULT NULL,
+    PRIMARY KEY (account, user_key)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_umem_recent ON bot_user_memory(account, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS bot_memes (
+    account     TEXT NOT NULL,
+    term        TEXT NOT NULL,
+    meaning     TEXT NOT NULL DEFAULT '',
+    usage_count INTEGER NOT NULL DEFAULT 1,
+    last_seen   REAL NOT NULL DEFAULT 0,
+    updated_at  REAL NOT NULL DEFAULT 0,
+    embedding   BLOB DEFAULT NULL,
+    PRIMARY KEY (account, term)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_memes_recent ON bot_memes(account, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS bot_episodes (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    account       TEXT NOT NULL,
+    tid           INTEGER NOT NULL DEFAULT 0,
+    post_id       INTEGER NOT NULL DEFAULT 0,
+    target_author TEXT NOT NULL DEFAULT '',
+    target_text   TEXT NOT NULL DEFAULT '',
+    my_reply      TEXT NOT NULL DEFAULT '',
+    tone          TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT 'inbox',
+    created_at    REAL NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_bot_episodes_recent ON bot_episodes(account, id DESC);
+CREATE INDEX IF NOT EXISTS idx_bot_episodes_tid ON bot_episodes(account, tid, id DESC);
+
+CREATE TABLE IF NOT EXISTS bot_browse_seen (
+    account     TEXT NOT NULL,
+    tid         INTEGER NOT NULL,
+    post_id     INTEGER NOT NULL DEFAULT 0,
+    action      TEXT NOT NULL DEFAULT 'skip',
+    reason      TEXT NOT NULL DEFAULT '',
+    seen_at     REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (account, tid, post_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_browse_recent ON bot_browse_seen(account, seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS bot_image_cache (
+    url_hash    TEXT PRIMARY KEY,
+    url         TEXT NOT NULL DEFAULT '',
+    ocr_text    TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    entities    TEXT NOT NULL DEFAULT '[]',
+    analyzed_at REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS alert_receipts (
@@ -399,6 +486,30 @@ class Db:
             self._ensure_column("threads", "scan_pending", "INTEGER NOT NULL DEFAULT 0")
             self._ensure_column("threads", "scan_pages", "INTEGER NOT NULL DEFAULT 0")
             self._ensure_column("threads", "scan_attempt", "REAL NOT NULL DEFAULT 0")
+            self._ensure_column("bot_inbox", "source", "TEXT NOT NULL DEFAULT 'inbox'")
+            self._ensure_column("bot_inbox", "target_kind", "TEXT NOT NULL DEFAULT 'post'")
+            self._ensure_column("bot_inbox", "op_content", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("bot_inbox", "images_json", "TEXT NOT NULL DEFAULT '[]'")
+            self._ensure_column("bot_inbox", "context_json", "TEXT NOT NULL DEFAULT '{}'")
+            self._ensure_column("bot_inbox", "candidates_json", "TEXT NOT NULL DEFAULT '[]'")
+            self._ensure_column("bot_inbox", "reason", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("bot_sync", "last_browse", "REAL NOT NULL DEFAULT 0")
+            self._ensure_column("bot_sync", "browse_note", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("bot_thread_memory", "importance", "REAL NOT NULL DEFAULT 1.0")
+            self._ensure_column("bot_thread_memory", "embedding", "BLOB DEFAULT NULL")
+            self._ensure_column("bot_user_memory", "persona", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("bot_user_memory", "importance", "REAL NOT NULL DEFAULT 1.0")
+            self._ensure_column("bot_user_memory", "embedding", "BLOB DEFAULT NULL")
+            self.has_fts5 = False
+            try:
+                with self.conn:
+                    self.conn.execute(
+                        "CREATE VIRTUAL TABLE IF NOT EXISTS bot_memory_fts USING fts5("
+                        " account UNINDEXED, kind UNINDEXED, item_key UNINDEXED, body)"
+                    )
+                self.has_fts5 = True
+            except sqlite3.OperationalError:
+                self.has_fts5 = False
             with self.conn:
                 self.conn.execute("DROP INDEX IF EXISTS idx_floors_tid_floor")
                 self.conn.execute(
@@ -840,8 +951,9 @@ class Db:
         return mains
 
     def reply_context(self, tid: int, floor: int, sub_id: int) -> dict:
-        """按复合主键读取当前发言，只有能唯一确认时才附上被回复者的原话。"""
+        """按复合主键读取当前发言，附带主楼、周围楼层与已识图线索，只有能唯一确认时才附上被回复者的原话。"""
         from .tieba import split_reply_prefix
+        from . import vision
 
         with self._lock:
             main = self._one(
@@ -869,11 +981,74 @@ class Db:
                     )
                     if len(earlier) == 1:
                         quote = earlier[0]["content"]
+
+            op_content = ""
+            if floor != 1:
+                op = self._one(
+                    "SELECT content FROM floors WHERE tid=? AND floor=1 AND sub_id=0 AND deleted=0",
+                    (tid,),
+                )
+                if op and op.get("content"):
+                    op_content = str(op["content"])[:600]
+
+            thread_context: List[str] = []
+            if sub_id:
+                nearby = self._all(
+                    "SELECT user_name, content FROM floors WHERE tid=? AND floor=? AND deleted=0"
+                    " AND sub_id>0 AND sub_id<? ORDER BY sub_id DESC LIMIT 6",
+                    (tid, floor, sub_id),
+                )
+                for row in reversed(nearby):
+                    txt = str(row.get("content") or "").strip()
+                    if txt:
+                        who = str(row.get("user_name") or "吧友")[:24]
+                        thread_context.append("%s：%s" % (who, txt[:140]))
+            else:
+                nearby = self._all(
+                    "SELECT floor, user_name, content FROM floors WHERE tid=? AND sub_id=0"
+                    " AND deleted=0 AND floor>1 AND floor<? ORDER BY floor DESC LIMIT 5",
+                    (tid, floor),
+                )
+                for row in reversed(nearby):
+                    txt = str(row.get("content") or "").strip()
+                    if txt:
+                        who = str(row.get("user_name") or "吧友")[:24]
+                        thread_context.append("%d楼 %s：%s" % (row["floor"], who, txt[:140]))
+
+            images: List[str] = []
+            media_rows = self._all(
+                "SELECT floor, sub_id, status, analysis FROM media WHERE tid=? AND status='done'"
+                " AND ((floor=? AND sub_id=?) OR (floor=? AND sub_id=0) OR (floor=1 AND sub_id=0))"
+                " ORDER BY CASE WHEN floor=? AND sub_id=? THEN 0 WHEN floor=? AND sub_id=0 THEN 1 ELSE 2 END, id ASC"
+                " LIMIT 6",
+                (tid, floor, sub_id, floor, floor, sub_id, floor),
+            )
+            for mrow in media_rows:
+                analysis = util.json_loads(mrow.get("analysis"), {}) or {}
+                if mrow["floor"] == floor and mrow["sub_id"] == sub_id:
+                    label = "[当前楼图]"
+                elif mrow["floor"] == floor:
+                    label = "[父楼图]"
+                else:
+                    label = "[主楼图]"
+                snippet = vision.summarize_for_prompt(analysis, label=label)
+                if snippet and snippet not in images:
+                    images.append(snippet)
+                if len(images) >= 4:
+                    break
+
             return {
-                "title": main["title"][:160], "author": target["user_name"][:64],
+                "tid": str(tid),
+                "floor": floor,
+                "title": main["title"][:160],
+                "author": target["user_name"][:64],
+                "op_content": op_content,
                 "parent": main["content"][:1000] if sub_id else "",
-                "quote": quote[:1000], "content": target["content"][:1000],
+                "quote": quote[:1000],
+                "content": target["content"][:1000],
                 "post_id": str(sub_id or main["pid"] or ""),
+                "thread_context": thread_context,
+                "images": images,
             }
 
     def set_star(self, tid: int, floor: int, sub_id: int, starred: bool) -> bool:

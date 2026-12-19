@@ -29,10 +29,11 @@
 - `config.revision` 对应设置的读取快照。配置保存和测试复用同一版。雷达与提醒轮询用 `snapshot` 跳过重复内容，`inbox_revision` 只用于收件箱页间一致性。
 - 本地报告使用本地封面，额外自然语言要求只交给模型。远程识图先校验结构，再将有效内容作为证据。没有稳定来源信息的历史凭证按可确认的字段复核。
 
-## 锐评 Bot 的回复流程
+## 锐评 Bot 的回复、记忆与自主刷吧流程
 
-- `POST /api/bot/context` 按 `tid / floor / sub_id` 从雷达读取对话。只有同一父楼下有唯一符合称呼的较早发言时才补充对应原话。`POST /api/bot/preview` 可直接试写，不创建投递记录。
-- `GET /api/bot` 返回运行设置、同步状态和最近 30 条记录，`before` 读取更早一页。帖子、评论、父楼和回执编号用十进制字符串返回。`POST /api/bot/configure` 用独立版本号保存设置，自动模式需要明确的 `confirm_auto`。
-- `POST /api/bot/sync` 同步 Claw 消息。账号、帖子和目标评论组成唯一键。旧消息、模式切换和部分同步失败时的来评进入手动流程。来自同一帖且能由引用原话唯一串联的最近三轮可用于模型理解指代。一次生成最多产生一条回复。
-- `POST /api/bot/{id}/write`、`dismiss` 和 `send` 都检查该条记录的版本。发布只使用服务端收件箱的目标评论编号，手动发送另需 `confirm`。若有父楼编号，先在父楼返回的子评论中核对目标及原文。
+- `POST /api/bot/context` 按 `tid / floor / sub_id` 从雷达读取对话，同时带入主楼正文、邻近楼层与已通过校验的图片识图线索；只有同一父楼下有唯一符合称呼的较早发言时才补充对应原话。`POST /api/bot/preview` 支持 `multi=true` 一次生成三条不同路数及上传/粘贴图片识图，不创建投递记录。
+- `GET /api/bot` 返回运行设置、同步与逛吧状态、记忆计数和最近 30 条记录，`before` 读取更早一页。帖子、评论、父楼和回执编号用十进制字符串返回。`POST /api/bot/configure` 用独立版本号保存收件箱与自主刷吧设置，任一自动发送模式都需要明确的 `confirm_auto`。
+- `POST /api/bot/sync` 同步收件箱（支持复用 `tieba.cookie` 的限定单吧账号客户端 `CookieTiebaClient` 或 Claw `TB_TOKEN`；限定单吧模式下所有读写与收件箱均硬校验 `target_forum`，遇验证码立即停止）；`POST /api/bot/browse` 触发两阶段自主刷吧（先筛选帖子，再读帖、按需识图并缓存、结合记忆决定跳过/点赞/起草三条路数）。普通雷达帖生成的刷吧草稿标记为 `source='radar'`，服务端禁止公开发送。
+- `GET /api/bot/memory`、`GET /api/bot/memory/export`、`POST /api/bot/memory/delete` 和 `POST /api/bot/memory/clear` 管理按账号隔离的帖子记忆、吧友画像、吧内热梗、近期发言与刷吧足迹。发送成功后结合模型可选蒸馏的 `memo` 自动写入与冲突覆盖，并按 SQLite FTS5 + 可选嵌入向量（RRF 融合与可选 Rerank）在后续模型调用中跨帖召回。
+- `POST /api/bot/{id}/write`、`dismiss` 和 `send` 都检查该条记录的版本。发布只使用服务端队列记录的目标编号（楼层/楼中楼传 `post_id` 并在有父楼时核对，主帖评论传 `thread_id`），手动发送另需 `confirm`。
 - SQLite 在发出请求前记录发送中状态、草稿和限频记录，外部请求在事务外执行。结果未知时停止重发。暂停会取消尚未开始投递的自动任务，已提交给贴吧的请求仍可写回结果。
