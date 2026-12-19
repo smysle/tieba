@@ -262,9 +262,9 @@ class ReplyBot:
                 if snippet:
                     out.append(snippet)
             except vision.VisionError as exc:
-                self._log.debug("Bot 识图跳过（%s）", exc)
+                self._log.warning("Bot 识图失败：%s", exc)
             except Exception as exc:
-                self._log.debug("Bot 识图异常（%s）", type(exc).__name__)
+                self._log.warning("Bot 识图异常（%s）", type(exc).__name__)
         return out
 
     def settings(self) -> dict:
@@ -642,6 +642,7 @@ class ReplyBot:
             try:
                 self._collect(cfg, client, state)
             except claw.ClawError as exc:
+                self._log.warning("Bot 同步收件箱失败：%s", exc)
                 self._remember(cfg, str(exc), retry=exc.retry_after)
                 raise
         finally:
@@ -819,8 +820,10 @@ class ReplyBot:
                 status, note = "skipped", "语境不足或没有适合反驳的观点"
         except repartee.DraftError as exc:
             status, note = "failed", str(exc)
-        except Exception:
+            self._log.warning("Bot 生成草稿失败（id=%s）：%s", item_id, note)
+        except Exception as exc:
             status, note = "failed", "生成失败，请检查模型后重新生成"
+            self._log.warning("Bot 生成草稿异常（id=%s，%s）", item_id, type(exc).__name__)
         with self.db.atomic() as conn:
             self._item(item_id, revision + 1, cfg, ("writing",))
             if not self._same_config(cfg):
@@ -914,10 +917,12 @@ class ReplyBot:
         except claw.ClawError as exc:
             note = str(exc)
             status = "unknown" if exc.uncertain else "failed"
+            self._log.warning("Bot 发评失败（id=%s）：%s", item_id, note)
             if exc.retry_after:
                 self._remember(cfg, note, retry=exc.retry_after)
-        except Exception:
+        except Exception as exc:
             status, note = "unknown", "发送连接异常，需到原帖核对"
+            self._log.warning("Bot 发评连接异常（id=%s，%s）", item_id, type(exc).__name__)
         self.db._exec("UPDATE bot_inbox SET status=?,receipt=?,note=?,revision=revision+1"
                       " WHERE id=? AND status='sending' AND revision=?",
                       (status, receipt, note, item_id, revision + 1))
@@ -1130,6 +1135,7 @@ class ReplyBot:
                         fresh, model, recent_replies=recent_replies, persona_note=cfg["persona_note"],
                     )
                 except repartee.DraftError as exc:
+                    self._log.warning("Bot 逛吧筛帖失败：%s", exc)
                     self._remember_browse(cfg, "逛吧筛帖失败：" + str(exc))
                     if manual:
                         raise
@@ -1145,6 +1151,7 @@ class ReplyBot:
 
             summary["picked"] = len(picks)
             allow_auto = (not manual and self.app.enable_monitor and cfg["browse_mode"] == "auto")
+            model_error = ""
 
             for pick in picks:
                 if not self._same_config(cfg):
@@ -1212,7 +1219,14 @@ class ReplyBot:
                         )
                     else:
                         decision = self._local_browse_pick(bundle, cfg["tone"])
+                except repartee.ModelRequestError as exc:
+                    model_error = str(exc)
+                    self._log.warning("Bot 逛吧生成失败（tid=%s）：%s", tid, model_error)
+                    if exc.fatal:
+                        break
+                    continue
                 except repartee.DraftError as exc:
+                    self._log.info("Bot 逛吧跳过帖子（tid=%s）：%s", tid, exc)
                     self.memory.mark_seen(account, tid, 0, action="skip", reason=str(exc)[:80])
                     summary["skipped"] += 1
                     continue
@@ -1287,7 +1301,9 @@ class ReplyBot:
                 parts.append("写好 %d 条草稿" % summary["drafted"])
             if summary["liked"]:
                 parts.append("点赞 %d 次" % summary["liked"])
-            if not summary["drafted"] and not summary["liked"]:
+            if model_error:
+                parts.append(model_error)
+            elif not summary["drafted"] and not summary["liked"]:
                 parts.append("没遇到值得插嘴的")
             note = "，".join(parts)
             self._remember_browse(cfg, note)

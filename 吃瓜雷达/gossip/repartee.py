@@ -158,6 +158,28 @@ class DraftError(ValueError):
     """可直接显示的草稿校验说明。"""
 
 
+class ModelRequestError(DraftError):
+    """上游文本模型调用失败（余额不足、鉴权、限流、超时等）。"""
+
+    def __init__(self, message: str, *, fatal: bool = False):
+        super().__init__(message)
+        self.fatal = fatal
+
+
+def _classify_llm_error(exc: Exception) -> ModelRequestError:
+    raw = str(exc or "")
+    low = raw.lower()
+    if "402" in low or "insufficient_balance" in low or "insufficient balance" in low or "余额" in raw or "欠费" in raw:
+        return ModelRequestError("文本模型账户余额不足（HTTP 402），请充值或切换模型", fatal=True)
+    if "401" in low or "403" in low or "unauthorized" in low or "invalid_api_key" in low or "authentication" in low:
+        return ModelRequestError("文本模型密钥无效或无权限（HTTP 401/403），请检查设置", fatal=True)
+    if "429" in low or "rate_limit" in low or "rate limit" in low or "too many requests" in low:
+        return ModelRequestError("文本模型触发限流（HTTP 429），稍后重试")
+    if "超时" in raw or "timeout" in low or "timed out" in low:
+        return ModelRequestError("文本模型请求超时，稍后重试")
+    return ModelRequestError("文本模型请求失败，请在设置中测试连接")
+
+
 def _compact(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", text).lower() if c.isalnum())
 
@@ -301,12 +323,21 @@ def _ask(cfg: dict, system: str, payload: dict, *, max_tokens: int = 350, timeou
     try:
         raw, _ = llm.chat(cfg, system, util.json_dumps(payload), max_tokens=max_tokens, timeout=timeout)
     except llm.LlmError as exc:
-        raise DraftError("文本模型请求失败，请在设置中测试连接") from exc
-    try:
-        cleaned = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", raw.strip(), flags=re.IGNORECASE)
-        result = json.loads(cleaned)
-    except (ValueError, RecursionError, AttributeError):
-        result = None
+        raise _classify_llm_error(exc) from exc
+    result = None
+    stripped = raw.strip()
+    candidates = [re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", stripped, flags=re.IGNORECASE)]
+    fenced = re.search(r"\x60{3}(?:json)?\s*(\{.*?\})\s*\x60{3}", stripped, flags=re.S | re.I)
+    if fenced:
+        candidates.append(fenced.group(1))
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except (ValueError, RecursionError, AttributeError):
+            continue
+        if isinstance(parsed, dict):
+            result = parsed
+            break
     if not isinstance(result, dict):
         raise DraftError("模型输出格式无法确认，已拦截")
     return result

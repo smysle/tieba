@@ -1327,3 +1327,59 @@ class BrainMemoryBrowseTest(unittest.TestCase):
         self.assertEqual(after_cookie_change["mode"], "off")
         self.assertEqual(after_cookie_change["browse_mode"], "off")
         self.assertEqual(bot.memory_view()["counts"]["episodes"], 0)
+
+    def test_llm_error_classification_fenced_json_and_browse_fatal_abort(self):
+        # 1. 模型错误细分：402/401 为 fatal，429/超时为可重试，均带可读提示
+        for msg, expected_frag, expected_fatal in (
+            ('模型接口 HTTP 402：{"error":{"message":"Insufficient Balance"}}', "余额不足", True),
+            ("模型接口 HTTP 401：Unauthorized", "密钥无效", True),
+            ("模型接口 HTTP 429：rate limit exceeded", "限流", False),
+            ("请求超时", "超时", False),
+        ):
+            with mock.patch.object(llm, "chat", side_effect=llm.LlmError(msg)):
+                with self.assertRaises(repartee.ModelRequestError) as ctx:
+                    repartee.write({"content": "你行你上"}, "sharp", {"type": "cli"})
+            self.assertIn(expected_frag, str(ctx.exception))
+            self.assertEqual(ctx.exception.fatal, expected_fatal)
+
+        # 2. 带简短说明的 fenced JSON 能正常提取，仍严拦非对象
+        fenced = '好的，回复如下：\n```json\n{"anchor":"你行","reply":"提意见还得先入职？"}\n```'
+        with mock.patch.object(llm, "chat", return_value=(fenced, {})):
+            self.assertEqual(repartee.write({"content": "你行你上"}, "sharp", {"type": "cli"}), "提意见还得先入职？")
+
+        # 3. 刷吧第二阶段遇 HTTP 402 立即熔断本轮后续挑帖，不把未读帖误标为已看，并把余额不足写入 browse_note
+        self.app.db.set_config("llm", {"type": "openai", "base_url": "https://api.deepseek.com",
+                                       "model": "deepseek-flash", "api_key": "sk-test"})
+        self.bot.configure(dict(mode="off", tone="sharp", engine="model", revision=0,
+                                token="claw-402", browse_mode="draft", browse_source="claw"))
+        self.client.forum_threads.return_value = [
+            {"tid": 9201, "title": "第一帖", "abstract": "摘要1", "author": "甲",
+             "reply_num": 5, "is_self": False, "images": [], "source": "claw"},
+            {"tid": 9202, "title": "第二帖", "abstract": "摘要2", "author": "乙",
+             "reply_num": 6, "is_self": False, "images": [], "source": "claw"},
+        ]
+        self.client.thread_posts.return_value = {
+            "tid": 9201, "title": "第一帖", "op_content": "大家都这么做",
+            "op_author": "甲", "op_images": [], "op_is_self": False, "posts": [],
+        }
+        calls = iter([
+            (json.dumps({"picks": [
+                {"tid": 9201, "reason": "槽点1"},
+                {"tid": 9202, "reason": "槽点2"},
+            ]}), {}),
+            llm.LlmError('模型接口 HTTP 402：{"error":{"message":"Insufficient Balance"}}'),
+        ])
+
+        def fake_chat(*a, **kw):
+            nxt = next(calls)
+            if isinstance(nxt, Exception):
+                raise nxt
+            return nxt
+
+        with mock.patch.object(llm, "chat", side_effect=fake_chat):
+            summary = self.bot.browse_once(manual=False)
+        self.assertIn("余额不足", summary["note"])
+        self.assertEqual(self.client.thread_posts.call_count, 1)
+        seen = self.bot.memory.seen_tids(self.bot._settings()["account"])
+        self.assertNotIn(9201, seen)
+        self.assertNotIn(9202, seen)
