@@ -562,11 +562,16 @@ function renderMediaStrip(items) {
 }
 
 function floorCard(floor, highlightRe) {
+  const reviewLink = (item) => {
+    if (!item.content || !state.tid) { return ''; }
+    const params = new URLSearchParams({ tid: state.tid, floor: floor.floor, sub_id: item.sub_id || 0 });
+    return `<a class="floor-review" href="#/bot?${esc(params)}" aria-label="试写给${esc(item.user_name || '匿名')}的锐评">锐评</a>`;
+  };
   const subs = (floor.subs || []).map((sub) => {
     const subMedia = state.mediaByFloor[`${floor.floor || 0}:${sub.sub_id || 0}`] || [];
     const subIp = String(sub.ip_address || '').trim();
     const subIpHtml = subIp ? ` <span class="floor-ip sub-ip">${esc(subIp)}</span>` : '';
-    return `<div class="sub"><b>@${esc(sub.user_name || '匿名')}</b>${subIpHtml}：${highlight(sub.content, highlightRe)}${renderMediaStrip(subMedia)}</div>`;
+    return `<div class="sub"><b>@${esc(sub.user_name || '匿名')}</b>${subIpHtml}：${highlight(sub.content, highlightRe)}${reviewLink(sub)}${renderMediaStrip(subMedia)}</div>`;
   }).join('');
   const mediaHtml = renderMediaStrip(state.mediaByFloor[`${floor.floor || 0}:0`] || []);
   const foot = [];
@@ -582,6 +587,7 @@ function floorCard(floor, highlightRe) {
       (floor.is_op ? '<span class="op-tag">楼主</span>' : '') +
       (floorIp ? `<span class="floor-ip">IP属地 ${esc(floorIp)}</span>` : '') +
       `<span class="floor-time">${esc(fmtTs(floor.ts))}</span>` +
+      reviewLink(floor) +
       `<button class="star-btn ${floor.starred ? 'on' : ''}" type="button" data-star="${floorNo}" aria-label="标记为瓜点" title="标记为瓜点" aria-pressed="${floor.starred ? 'true' : 'false'}">${floor.starred ? '★' : '☆'}</button>` +
     `</div>` +
     `<div class="floor-body">${highlight(floor.content || '（空）', highlightRe)}</div>` +

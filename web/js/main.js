@@ -47,7 +47,17 @@ const VIEWS = {
       this.refresh = radar.refreshRadarState;
     }
   },
-  alerts: { elId: 'view-alerts', navKey: 'alerts', activate: activateAlerts, deactivate: deactivateAlerts }
+  alerts: { elId: 'view-alerts', navKey: 'alerts', activate: activateAlerts, deactivate: deactivateAlerts },
+  bot: {
+    elId: 'view-bot', navKey: 'bot',
+    async load() {
+      const bot = await import('./bot.js');
+      bot.initBot();
+      this.activate = bot.activateBot;
+      this.deactivate = bot.deactivateBot;
+      this.refresh = bot.refreshBot;
+    }
+  }
 };
 
 let currentRoute = null;
@@ -162,6 +172,8 @@ function focusViewSearchInput() {
   } else if (route === 'alerts') {
     target = $('#alerts-builder-card')?.classList.contains('hidden') ? $('#alerts-search') : $('#rule-ip-filters');
     if (!target?.getClientRects().length) { target = $('#alerts-qsrc-key'); }
+  } else if (route === 'bot') {
+    target = $('#bot-content')?.getClientRects().length ? $('#bot-content') : $('#bot-sync');
   } else if (route === 'lottery') {
     target = ['#lot-record-search', '#lot-tid', '#lot-verify-code', '#lot-verify-proof']
       .map((id) => $(id)).find((el) => el?.getClientRects().length);
@@ -181,6 +193,7 @@ async function boot() {
   initSettings({
     onSaved: () => {
       if (currentRoute === 'radar') { VIEWS.radar.refresh({ silent401: true }); }
+      if (currentRoute === 'bot') { VIEWS.bot.refresh(); }
       refreshAlertsSummary({ silent401: true });
     }
   });

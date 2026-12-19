@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>贴吧工具箱 · 查档 · 工坊 · 抽奖 · 瓜田雷达 · 监控提醒</title>
+<title>贴吧工具箱 · 查档 · 工坊 · 抽奖 · 瓜田雷达 · 监控提醒 · 锐评 Bot</title>
 <meta name="description" content="贴吧用户查档、旧版名片与拼图工坊、公证抽奖核验、瓜田雷达与 IP/用户发帖监控提醒">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232666f1'/%3E%3Cpath d='M7 9h18v12H14l-5 4v-4H7z' fill='white'/%3E%3Cpath d='M11 13h10M11 17h6' stroke='%232666f1' stroke-width='2'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#f5f7fb">
@@ -48,6 +48,10 @@
       <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 13h4"/></svg>
       <span>监控提醒</span>
       <span id="nav-alerts-badge" class="nav-badge hidden">0</span>
+    </a>
+    <a class="nav-pill" data-route="bot" href="#/bot">
+      <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-5l-6 4z"/><path d="m13 6-4 5h6l-3 4"/></svg>
+      <span>锐评 Bot</span>
     </a>
   </nav>
 
@@ -1431,6 +1435,103 @@
     </div>
   </section>
 
+  <section id="view-bot" class="view-shell editorial-shell hidden" aria-label="锐评 Bot">
+    <div class="section-head">
+      <div class="bot-header">
+        <h1 class="section-title">锐评 Bot</h1>
+        <span id="bot-status" class="bot-status" role="status">读取中</span>
+      </div>
+      <div class="bot-actions">
+        <button type="button" class="btn small hidden" id="bot-pause">立即暂停</button>
+        <button type="button" class="btn small" id="bot-refresh">刷新</button>
+        <button type="button" class="btn small primary" id="bot-sync" disabled>同步来评</button>
+      </div>
+    </div>
+    <div id="bot-warning" class="bot-warning hidden" role="alert"></div>
+    <div class="bot-layout">
+      <form class="surface-card bot-panel bot-studio" id="bot-preview-form">
+        <div class="bot-heading">
+          <h2>试写一条</h2>
+          <button class="link-btn" type="button" id="bot-sample">换个例子</button>
+        </div>
+        <div id="bot-source" class="bot-source hidden"></div>
+        <label for="bot-content" class="ctrl-label">要回的那句话</label>
+        <textarea id="bot-content" class="input" maxlength="1000" rows="3" required placeholder="粘贴对方的原话，或从雷达楼层点「锐评」"></textarea>
+        <details id="bot-background">
+          <summary>补充前文和父楼</summary>
+          <label for="bot-quote" class="ctrl-label">对方正在回复的原话</label>
+          <textarea id="bot-quote" class="input" maxlength="1000" rows="2" placeholder="对方引用或回应的是哪句话？"></textarea>
+          <label for="bot-parent" class="ctrl-label">父楼内容</label>
+          <textarea id="bot-parent" class="input" maxlength="1000" rows="2" placeholder="涉及楼中楼时可填写"></textarea>
+        </details>
+        <div class="bot-generate">
+          <div class="bot-tones" id="bot-tones" role="group" aria-label="锐评语气">
+            <button type="button" data-tone="dry" aria-pressed="false">冷讽</button>
+            <button type="button" data-tone="sharp" aria-pressed="true">一针见血</button>
+            <button type="button" data-tone="cutting" aria-pressed="false">不留情面</button>
+          </div>
+          <button id="bot-write" type="submit" class="btn primary">生成锐评</button>
+        </div>
+        <div class="bot-output" aria-live="polite">
+          <div class="bot-heading">
+            <span id="bot-output-label">回复预览</span>
+            <button type="button" class="link-btn hidden" id="bot-copy">复制</button>
+          </div>
+          <p id="bot-reply">试写只生成草稿。</p>
+        </div>
+      </form>
+
+      <form class="surface-card bot-panel bot-settings" id="bot-settings" autocomplete="off">
+        <div class="bot-heading">
+          <h2>自动回复</h2>
+          <span id="bot-dirty" class="hint"></span>
+        </div>
+        <label for="bot-mode" class="ctrl-label">运行方式</label>
+        <select class="input" id="bot-mode">
+          <option value="off">暂停</option>
+          <option value="draft">仅生成草稿</option>
+          <option value="auto">自动发送新回复</option>
+        </select>
+        <p class="hint" id="bot-mode-hint">暂停期间可以试写。</p>
+        <div class="bot-heading bot-field">
+          <label for="bot-engine" class="ctrl-label">回复引擎</label>
+          <button type="button" class="link-btn" id="bot-model-settings">配置模型</button>
+        </div>
+        <select class="input" id="bot-engine">
+          <option value="local">本地句库</option>
+          <option value="model">文本模型</option>
+        </select>
+        <p class="hint" id="bot-engine-hint"></p>
+        <div class="bot-heading bot-field">
+          <label for="bot-token" class="ctrl-label">贴吧 Bot 令牌</label>
+          <div class="bot-actions">
+            <a href="https://tieba.baidu.com/mo/q/hybrid-usergrow-activity/clawToken" target="_blank" rel="noopener noreferrer" class="link-btn">领取令牌 ↗</a>
+            <button type="button" id="bot-clear-token" class="link-btn hidden">清除</button>
+          </div>
+        </div>
+        <input class="input" type="password" id="bot-token" autocomplete="new-password" maxlength="4096" placeholder="TB_TOKEN">
+        <p class="hint" id="bot-token-hint">使用贴吧 Claw 签发的 TB_TOKEN。</p>
+        <p class="hint">仅回复贴吧 Claw 授权社区的来评。雷达里的普通帖子可试写、复制。</p>
+        <p id="bot-save-error" class="bot-error hidden" role="alert"></p>
+        <div class="bot-save-row">
+          <span id="bot-saved-tone" class="hint"></span>
+          <button type="submit" id="bot-save" class="btn primary" disabled>保存设置</button>
+        </div>
+      </form>
+
+      <section class="surface-card bot-panel bot-inbox" aria-label="回复我的消息">
+        <div class="bot-heading">
+          <h2>回复我的消息</h2>
+          <span class="hint" id="bot-last-poll"></span>
+        </div>
+        <div id="bot-list"></div>
+        <div id="bot-pager" class="bot-actions hidden">
+          <button type="button" class="btn small" id="bot-newer">上一页</button>
+          <button type="button" class="btn small" id="bot-older">更早来评</button>
+        </div>
+      </section>
+    </div>
+  </section>
 </main>
 
 <!-- ============================================================ 弹窗层 -->
@@ -1488,7 +1589,7 @@
 
       <!-- Tab 2: AI 切瓜 -->
       <section id="settings-panel-llm" class="settings-sec hidden" data-spanel="llm" role="tabpanel" aria-labelledby="settings-tab-llm">
-        <h3>切瓜模型（可选）</h3>
+        <h3>报告与锐评共用的文本模型</h3>
         <label class="checkline"><input type="checkbox" id="cfg-llm-enabled" checked>
           <span>启用文本模型，关闭后使用本地报告模板</span>
         </label>

@@ -929,7 +929,7 @@ export function trackJob(jobInfo) {
 }
 
 /* ---------------------------------------------------------------- Hash 路由 */
-const KNOWN_ROUTES = new Set(['home', 'profile', 'workshop', 'lottery', 'radar', 'alerts']);
+const KNOWN_ROUTES = new Set(['home', 'profile', 'workshop', 'lottery', 'radar', 'alerts', 'bot']);
 
 export function parseHash() {
   const raw = (location.hash || '').replace(/^#/, '');
