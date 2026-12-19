@@ -307,6 +307,7 @@ def chat(cfg: dict, system: str, user: str, max_tokens: int = 4000,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                env={key: value for key, value in os.environ.items() if key != "TB_TOKEN"},
                 timeout=timeout,
             )
         except (OSError, subprocess.SubprocessError) as exc:

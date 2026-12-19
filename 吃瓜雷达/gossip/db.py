@@ -246,6 +246,46 @@ CREATE TABLE IF NOT EXISTS alert_outbox (
 );
 CREATE INDEX IF NOT EXISTS idx_outbox_tid ON alert_outbox(tid);
 
+CREATE TABLE IF NOT EXISTS bot_inbox (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    account     TEXT NOT NULL,
+    tid         INTEGER NOT NULL,
+    post_id     INTEGER NOT NULL,
+    parent_id   INTEGER NOT NULL,
+    title       TEXT NOT NULL,
+    author      TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    quote       TEXT NOT NULL,
+    received    REAL NOT NULL,
+    status      TEXT NOT NULL,
+    auto_epoch  INTEGER NOT NULL DEFAULT 0,
+    revision    INTEGER NOT NULL DEFAULT 1,
+    draft       TEXT NOT NULL DEFAULT '',
+    note        TEXT NOT NULL DEFAULT '',
+    attempted   REAL NOT NULL DEFAULT 0,
+    receipt     INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(account, tid, post_id)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_status ON bot_inbox(account, status, id);
+CREATE INDEX IF NOT EXISTS idx_bot_sent ON bot_inbox(account, attempted);
+CREATE INDEX IF NOT EXISTS idx_bot_receipt ON bot_inbox(account, receipt) WHERE receipt>0;
+CREATE INDEX IF NOT EXISTS idx_bot_history ON bot_inbox(account, tid, draft) WHERE status='sent';
+
+CREATE TABLE IF NOT EXISTS bot_attempts (
+    account     TEXT NOT NULL,
+    started     REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bot_attempts ON bot_attempts(account, started);
+
+CREATE TABLE IF NOT EXISTS bot_sync (
+    account     TEXT PRIMARY KEY,
+    baseline    INTEGER NOT NULL DEFAULT 0,
+    latest_post INTEGER NOT NULL DEFAULT 0,
+    last_poll   REAL NOT NULL DEFAULT 0,
+    retry_at    REAL NOT NULL DEFAULT 0,
+    message     TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS alert_receipts (
     outbox_id   INTEGER NOT NULL,
     rule_id     INTEGER NOT NULL,
@@ -798,6 +838,43 @@ class Db:
             floor["starred"] = bool(floor.get("starred"))
             floor["subs"] = subs.get(floor["floor"], [])
         return mains
+
+    def reply_context(self, tid: int, floor: int, sub_id: int) -> dict:
+        """按复合主键读取当前发言，只有能唯一确认时才附上被回复者的原话。"""
+        from .tieba import split_reply_prefix
+
+        with self._lock:
+            main = self._one(
+                "SELECT f.pid,f.user_name,f.content,t.title FROM floors f"
+                " JOIN threads t ON t.tid=f.tid WHERE f.tid=? AND f.floor=?"
+                " AND f.sub_id=0 AND f.deleted=0", (tid, floor),
+            )
+            if not main:
+                raise ValueError("所选楼层已不存在")
+            target = main
+            quote = ""
+            if sub_id:
+                target = self._one(
+                    "SELECT * FROM floors WHERE tid=? AND floor=? AND sub_id=? AND deleted=0",
+                    (tid, floor, sub_id),
+                )
+                if not target or (target["pid"] and main["pid"] and target["pid"] != main["pid"]):
+                    raise ValueError("楼中楼与所选父楼不一致或已经删除")
+                recipient, _ = split_reply_prefix(target["content"])
+                if recipient:
+                    earlier = self._all(
+                        "SELECT content FROM floors WHERE tid=? AND floor=? AND deleted=0"
+                        " AND user_name=? AND (sub_id=0 OR (sub_id<? AND (ts=0 OR ?=0 OR ts<=?)))"
+                        " LIMIT 2", (tid, floor, recipient, sub_id, target["ts"], target["ts"]),
+                    )
+                    if len(earlier) == 1:
+                        quote = earlier[0]["content"]
+            return {
+                "title": main["title"][:160], "author": target["user_name"][:64],
+                "parent": main["content"][:1000] if sub_id else "",
+                "quote": quote[:1000], "content": target["content"][:1000],
+                "post_id": str(sub_id or main["pid"] or ""),
+            }
 
     def set_star(self, tid: int, floor: int, sub_id: int, starred: bool) -> bool:
         tid_i = _opt_sqlite_id(tid)

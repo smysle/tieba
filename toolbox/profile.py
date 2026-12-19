@@ -66,10 +66,6 @@ _PORTRAIT_RE = re.compile(r"^[A-Za-z0-9._-]{4,128}$")
 _PORTRAIT_TS_RE = re.compile(r"[?&]t=([0-9]{6,16})(?=[&#]|$)")
 _CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _WHITESPACE_FOLD_RE = re.compile(r"[\r\n\t]+")
-_REPLY_PREFIX_RE = re.compile(
-    r"^回复(?:\s+@?|@)\s*([^:：\r\n]{1,40}?)\s*[:：]\s*(.*)$",
-    re.DOTALL,
-)
 _SHARE_TIEBA_UID_RE = re.compile(
     r"(?:贴吧号|tieba_uid|(?<![A-Za-z0-9_])UID)\s*[:：=\s]\s*([0-9]{4,16})",
     re.IGNORECASE,
@@ -302,19 +298,7 @@ def _netease_avatar_proxy_url(uid: str) -> str:
     return "/api/profile/netease-avatar?uid=" + uid_s
 
 
-def _split_reply_prefix(text: str) -> Tuple[str, str]:
-    """拆分贴吧楼中楼「回复 某人 :正文」或「回复@某人:正文」前缀为 (reply_to, body)。"""
-    raw = str(text or "").strip()
-    if not raw:
-        return "", ""
-    m = _REPLY_PREFIX_RE.match(raw)
-    if not m:
-        return "", raw
-    target = m.group(1).strip()
-    if not target:
-        return "", raw
-    body = m.group(2).strip()
-    return target, body
+_split_reply_prefix = gtieba.split_reply_prefix
 
 
 def _merge_vip(panel_vip: Any, profile_vip: Any) -> dict:

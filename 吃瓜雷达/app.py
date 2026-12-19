@@ -40,7 +40,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List, Optional, Set, Tuple
 
-from gossip import db, image, linker, llm, media, monitor, notifier, prompts, render, summarize, util, vision
+from gossip import claw, db, image, linker, llm, media, monitor, notifier, prompts, render, replybot
+from gossip import summarize, util, vision
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 _PARENT_ROOT = os.path.dirname(ROOT)
@@ -714,6 +715,7 @@ class ConfigSnapshot:
     """一次读出各配置段，生成只对当前服务进程有效的并发校验值。"""
     def __init__(self, database, salt: bytes) -> None:
         self._values = database.config_all()
+        self._values.pop("replybot", None)  # Bot 有独立的保存入口和版本号。
         payload = json.dumps(self._values, sort_keys=True, separators=(",", ":")).encode()
         self.revision = hmac.new(salt, b"settings\0" + payload, hashlib.sha256).hexdigest()
 
@@ -767,9 +769,11 @@ class App:
         self._active = 1  # 服务自身持有一次引用，关停后由最后一个请求或任务关闭数据库。
         self._cli_cache_lock = threading.Lock()
         self._cli_cache: Dict[str, Tuple[float, bool]] = {}
+        self.replybot = replybot.ReplyBot(self)
 
         if enable_monitor:
             self.monitor.start()
+            self.replybot.start()
         self.log.info("数据文件：%s", self.db_path)
 
     def managed_file(self, kind: str, name: str) -> Optional[Tuple[str, str]]:
@@ -876,7 +880,10 @@ class App:
                 return
             self._stopping = True
         try:
-            self.monitor.stop()
+            try:
+                self.replybot.stop()
+            finally:
+                self.monitor.stop()
         finally:
             try:
                 if not self.jobs.shutdown(timeout=5.0):
@@ -1140,6 +1147,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._error(404, "没有这个页面")
         except HttpError as exc:
             self._error(exc.status, exc.message, extra=exc.headers)
+        except replybot.Conflict as exc:
+            self._error(409, str(exc))
+        except claw.ClawError as exc:
+            self._error(429 if exc.retry_after else 502, str(exc))
         except ToolboxError as exc:
             self._error(exc.status_code, util.scrub_secrets(exc.message))
         except ValueError as exc:
@@ -1245,6 +1256,10 @@ class Handler(BaseHTTPRequestHandler):
         app = self._app()
 
         if method == "GET":
+            if route == "bot":
+                before = _parse_int((query.get("before") or [0])[0], "before",
+                                    min_val=0, max_val=util.SQLITE_INT_MAX)
+                return self._json({"ok": True, **app.replybot.view(before)})
             if route == "state":
                 compact = query.get("compact") == ["1"]
                 marker = app.dashboard_snapshot("radar") if compact else ""
@@ -1309,6 +1324,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._auth_session()
             if route == "auth/logout":
                 return self._auth_logout()
+            if parts and parts[0] == "bot":
+                return self._bot_action(parts[1:], body)
             if route == "sources":
                 return self._add_source(body)
             if len(parts) == 3 and parts[0] == "sources" and parts[2] in ("toggle", "poll"):
@@ -2279,6 +2296,31 @@ class Handler(BaseHTTPRequestHandler):
             cfg_view = self._config_view(snapshot)
 
         self._json({"ok": True, "config": cfg_view})
+
+    def _bot_action(self, parts: list, body: dict) -> None:
+        bot = self._app().replybot
+        if parts == ["preview"]:
+            return self._json({"ok": True, **bot.preview(body)})
+        if parts == ["context"]:
+            return self._json({"ok": True, "context": bot.context(body)})
+        if parts == ["configure"]:
+            bot.configure(body)
+        elif parts == ["sync"]:
+            bot.sync()
+        elif len(parts) == 2 and parts[1] in ("write", "dismiss", "send"):
+            item_id = _parse_int(parts[0], "消息编号", min_val=1, max_val=util.SQLITE_INT_MAX)
+            revision = _parse_int(body.get("revision"), "消息版本", min_val=1)
+            if parts[1] == "write":
+                bot.write(item_id, revision, manual=True)
+            elif parts[1] == "dismiss":
+                bot.dismiss(item_id, revision)
+            else:
+                if body.get("confirm") is not True:
+                    raise HttpError(400, "请确认回复内容和发送目标")
+                bot.send(item_id, revision, text=_ensure_str(body.get("text"), "回复"))
+        else:
+            raise HttpError(404, "未找到此 Bot 操作")
+        return self._json({"ok": True, **bot.view()})
 
     # -------------------------------------------------------- 提醒与监控规则
     def _alerts_summary(self, query: dict) -> None:

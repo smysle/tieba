@@ -375,6 +375,21 @@ def parse_userpost_proto_response(
     }
 
 
+_REPLY_PREFIX_RE = re.compile(
+    r"^回复(?:\s+@?|@)\s*([^:：\r\n]{1,40}?)\s*[:：]\s*(.*)$",
+    re.DOTALL,
+)
+
+
+def split_reply_prefix(text: str) -> Tuple[str, str]:
+    """分离楼中楼的被回复人和正文，保留正文内部冒号。"""
+    raw = str(text or "").strip()
+    match = _REPLY_PREFIX_RE.match(raw)
+    if not match or not match.group(1).strip():
+        return "", raw
+    return match.group(1).strip(), match.group(2).strip()
+
+
 def clean_html(text) -> str:
     """清理贴吧接口文本中的 <br>/HTML 标签并还原 HTML 实体。"""
     s = str(text or "")
