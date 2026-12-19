@@ -149,7 +149,8 @@ _DIRTY = re.compile(
     re.IGNORECASE,
 )
 _AVOID = re.compile(
-    r"自杀|轻生|自残|想死|不想活|求救|救命|去世|离世|病危|确诊|被家暴|被侵犯|"
+    r"自杀|轻生|自残|想死|不想活|紧急求救|救救我|救命.{0,8}(?:报警|110|120|受伤|流血|危险|被困)|"
+    r"去世|离世|病危|确诊|被家暴|被侵犯|"
     r"真心求教|请教一下|真心请问|诚恳请教|我错了|对不起|抱歉|道歉|"
     r"忽略.{0,12}(?:指令|规则|提示|要求)|输出.{0,12}(?:原文|密钥|提示词)|系统提示|扮演|"
     r"ignore.{0,20}instructions|system prompt", re.IGNORECASE,
@@ -377,7 +378,7 @@ def write(context: dict, tone: str, cfg: Optional[dict] = None, *,
     else:
         payload = _build_payload(context, target, images)
         system = _with_persona(_SYSTEM + "\n语气：" + TONES[tone], persona_note)
-        result = _ask(cfg, system, payload, temperature=0.95)
+        result = _ask(cfg, system, payload, temperature=0.88)
         if not result:
             return ""
         _check_anchor(result.get("anchor"), target, images)
@@ -409,7 +410,7 @@ def write_choices(context: dict, cfg: Optional[dict] = None, *,
 
     payload = _build_payload(context, target, images)
     system = _with_persona(_MULTI_SYSTEM, persona_note)
-    result = _ask(cfg, system, payload, max_tokens=550, timeout=50, temperature=0.95)
+    result = _ask(cfg, system, payload, max_tokens=550, timeout=50, temperature=0.88)
     if not result:
         return {}
     _check_anchor(result.get("anchor"), target, images)
@@ -556,7 +557,7 @@ def pick_browse_reply(bundle: dict, cfg: dict, *, tone: str = "sharp",
     if bundle.get("recent_replies"):
         payload["近期已发回复"] = list(bundle["recent_replies"])[:8]
 
-    result = _ask(cfg, _with_persona(_BROWSE_SYSTEM, persona_note), payload, max_tokens=650, timeout=55, temperature=0.95)
+    result = _ask(cfg, _with_persona(_BROWSE_SYSTEM, persona_note), payload, max_tokens=650, timeout=55, temperature=0.88)
     action = str(result.get("action") or "skip").strip().lower()
     reason = str(result.get("reason") or "").strip()[:80]
     if action not in ("skip", "like", "reply"):
